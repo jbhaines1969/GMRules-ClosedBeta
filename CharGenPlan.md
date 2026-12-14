@@ -1,6 +1,6 @@
 # Contract-Driven Character Generation Plan
 
-Updated: 2026-09-07
+Updated: 2026-12-14
 
 ## Outcome And Delivery Gates
 
@@ -617,31 +617,36 @@ issues separately from core contract or mechanics failures.
 Record the accepted presenter-only flow and published contract. Gate D delivers
 usable Character Generation; action-sequence execution remains the next milestone.
 
-## Execution Discipline And Resume Point
+## Execution Discipline And Backlog Order
 
-Phase A step 1 is complete in `CharGenAudit.md`. Resume at the single Pre-A2 data
-prerequisite in `TODO.md`: finish both JSON-to-`.gmrf` conversions and obtain
-John's explicit confirmation before marking that prerequisite complete. The first
-PF2e level-one provisional catalog batch is implemented and verified; the second
-ruleset conversion remains unresolved. Complete the PF2e source-field to
-core-member mapping before inspecting, mapping, or implementing MM3e so the two
-schemas do not shape one another prematurely. Then continue with Phase A step 2 to select
-the three Games, build the support matrix, and choose the first delivery boundary.
-Perform the PF2e mapping pass one Character/Builder element at a time in the current
-shared Builder stage order. Advance without a separate manual acceptance gate when
-the element's fields, relationships, and operations resolve through `Game` and
-`GMRCharacter` as core-owned objects and focused verification passes;
-do not use later-element mechanics to expand an earlier element's ownership. Dice
-Options need no source-completeness gate because John can fill the simple die-size
-list later. Attribute Categories and Attributes are the first detailed mapping:
-PF2e needs no Attribute category, and the existing core `Attribute` model is
-sufficient for the six abilities. Add transient `str`/`dex`/`con`/`int`/`wis`/`cha`
-source aliases to their core IDs; map boosts, flaws, and key-ability decisions only
-when their owning Race, Background, Class, and generation contracts are addressed.
-Attribute Generation is now crosswalked without adding PF2e concepts to core. The
-provisional Game preserves canonical Attribute order but explicitly advertises no
-generation option until the system-agnostic session/contribution contract exists.
-Resume the mapping pass at Hit Points.
+Backlog order lives in `TODO.md`. This plan supplies the detail and acceptance
+evidence for those items and holds no separate next-task list. If the two disagree,
+`TODO.md` wins and this plan is corrected.
+
+| Gate or phase | `TODO.md` item |
+|---|---|
+| Phase A step 1 (audit) | Complete; see `CharGenAudit.md` |
+| Pre-A2 data prerequisite | P0.1, P0.2 |
+| Phase A step 2 (select Games and matrix) | P1 |
+| Phase A steps 3 to 6 (contract, revision, persistence, controller) | P2.1 to P2.5 |
+| Gate A | P2.5 |
+| Phase B (first complete Game) | P3 |
+| Gate B | P3.6 |
+| Phase C (three Games) | P5 |
+| Gate C | P5.2 |
+| Phase D (presenter and published contract) | P6 |
+| Gate D | P6.3 |
+
+Resume at the highest open `TODO.md` item. The mapping method still applies to
+P0.1: one Character/Builder element at a time in the current shared Builder stage
+order. Advance without a separate manual acceptance gate when the element's
+fields, relationships, and operations resolve through `Game` and `GMRCharacter`
+as core-owned objects and focused verification passes. Do not use later-element
+mechanics to expand an earlier element's ownership. Dice Options need no
+source-completeness gate; John can fill the simple die-size list later. PF2e needs
+no Attribute category, and boosts, flaws, and key-ability decisions stay with
+their owning Race, Background, Class, and generation contracts. Do not inspect,
+map, or implement MM3e until the PF2e crosswalk is complete.
 Execute one numbered substep per implementation prompt unless a prompt explicitly
 groups them. Each prompt identifies inputs, scope, acceptance evidence,
 compatibility obligations, and unresolved decisions. These packages do not

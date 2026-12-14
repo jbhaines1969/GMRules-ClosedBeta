@@ -1,6 +1,6 @@
 # GMRules Closed Beta Deploy Structure
 
-Updated: 2026-09-07
+Updated: 2026-12-14
 
 This file is the deploy-release filesystem map for `GMRules-ClosedBeta`.
 Update it whenever tracked files or deploy-relevant directories are added, removed, or moved. Its purpose is to let agents find known paths from this document before falling back to repository searches.
@@ -27,6 +27,7 @@ GMRules-ClosedBeta/
 |-- AGENT_HANDOFF.md
 |-- CharGenAudit.md
 |-- CharGenPlan.md
+|-- CoreSystemCoveragePlan.md
 |-- FoundryCharGenFolderPlan.md
 |-- JSON_to_gmrf_OpenQuestions.md
 |-- OpenQuestions.md
@@ -184,8 +185,11 @@ spreadsheet-schema/    # One header-only CSV per spreadsheet-relevant GameElemen
 ## Web JavaScript Scope Check
 
 ```text
-tools/web-js-scope-check/
-`-- check-web-scope.js
+tools/
+|-- web-js-scope-check/
+|   `-- check-web-scope.js
+`-- web-js-render-smoke/
+    `-- render-smoke.js
 ```
 
 Tracked Node script that parses each web `.js` file with Acorn and reports names
@@ -207,6 +211,29 @@ ignored `target/js-scope-tools/` on first use, so no `node_modules` is tracked.
 Exit code 1 means findings, 0 means clean, and 2 means the checker could not run.
 It does not catch use before a `let`/`const` line or typos that match a real
 browser global.
+
+## Web JavaScript Render Smoke Test
+
+```text
+tools/web-js-render-smoke/
+`-- render-smoke.js
+```
+
+Tracked Node script with no npm dependency. It loads `app.js` in a stubbed DOM,
+replaces the trailing `boot()` call, stubs API responses per endpoint, and calls
+each Character Generator screen. A screen fails the run when it throws, reports
+through `renderCharGenLoadError`, renders no markup, or stays on its loading line
+without handing off to another step.
+
+```shell
+node tools/web-js-render-smoke/render-smoke.js
+node tools/web-js-render-smoke/render-smoke.js --app path/to/app.js
+```
+
+Exit code 1 means at least one screen failed. The `--app` flag exists to prove the
+check catches a known fault: run it against an older `app.js` and the broken screen
+fails. Add every new Character Generator screen to the `screens` list. It does not
+check layout, copy, or event behavior.
 
 ## Spreadsheet Schema
 

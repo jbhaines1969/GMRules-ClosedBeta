@@ -1,9 +1,12 @@
 # GMRules Closed Beta Agent Handoff
 
-Updated: 2026-09-26
+Updated: 2026-12-14
 Repo root: `C:\Users\John\IdeaProjects\GMRules-ClosedBeta`
 
-This is the primary recovery document for the next session. Read `AGENTS.md`, `PROJECT_NOTES.md`, `TODO.md`, `PROJECT_STRUCTURE.md`, `PRODUCT_DESIGN_CONTEXT.md`, and local `USER.md` before editing. Inspect `git status --short`. John committed and pushed the verified PF2e conversion batch on 2026-09-07 as `1cfe9a9`; `main` and `origin/main` matched and the worktree was clean immediately afterward.
+This is the primary recovery document for the next session. Read `AGENTS.md`, `PROJECT_NOTES.md`, `TODO.md`, `PROJECT_STRUCTURE.md`, `PRODUCT_DESIGN_CONTEXT.md`, and local `USER.md` before editing. Inspect `git status --short`.
+
+Backlog order lives in `TODO.md`. This file records state, decisions, and
+blockers and points there for order. John committed and pushed the verified PF2e conversion batch on 2026-09-07 as `1cfe9a9`; `main` and `origin/main` matched and the worktree was clean immediately afterward.
 
 Governing architecture rule: core is the only executable authority for rules and
 mechanics. Descendant applications are purpose-specific UIs, automators, bridges,
@@ -180,8 +183,8 @@ Final verified checkpoint:
   elements, and unsupported Attribute Generation. It reports no ERROR diagnostics.
   `git diff --check` passes.
 
-Resume with the still-unchecked Pre-A2 prerequisite by producing the complete PF2e
-source-field-to-core-member crosswalk. Classify each relevant field as mapped,
+Resume at `TODO.md` P0.1: produce the complete PF2e source-field-to-core-member
+crosswalk. Classify each relevant field as mapped,
 core-refactor-required, explicitly unsupported, or intentionally omitted, including
 relationship resolution and diagnostics. Do not inspect, map, or implement MM3e in
 this pass. Work in the current shared Builder order, one Character element at a
@@ -217,8 +220,8 @@ and every current Builder generation field. The required future boundary remains
 system-agnostic typed decision/contribution session with provenance, dependency,
 retraction, persistence, and authoritative final state; no PF2e-named core API was
 added. Focused tests, full `mvn test`, and full `mvn package` pass all 133 tests,
-including generation capability/order persistence. Resume the one-element mapping
-pass at Hit Points.
+including generation capability/order persistence. The mapping pass continues at Hit Points
+(`TODO.md` P0.1).
 
 The entire local `games/` tree is ignored and must never be added to Git. It contains
 conversion inputs and reference checkouts that may mix redistributable and licensed
@@ -731,30 +734,15 @@ The richer external `gmrules-character` project remains reference-only unless Jo
 
 - `C:\Users\John\IdeaProjects\untitled\gmrules-character`
 
-## Current Priority Order
+## Backlog And Precedence
 
-The remaining unsettled options in `OpenQuestions.md` stay nonbinding. Continue in
-this order, using `CharGenPlan.md` for the immediate chargen delivery sequence:
+Order lives in `TODO.md` (P0 to P7 for the milestone, then the W, B, UI, Q, and L
+groups). This handoff holds state, decisions, and blockers, not a list of its own.
+If this file and `TODO.md` disagree about what comes next, `TODO.md` wins.
 
-1. Audit existing core/consumer character state; select three demonstration Games
-   and the first complete delivery boundary.
-2. Prove the generation session foundation with revision binding, contribution
-   and dependency semantics, persistence, and an early core-only consumer audit.
-3. Complete and round-trip the first Game's legal character, expand to two per
-   Game across three systems, then deliver the presenter through adaptation or
-   replacement after core proof.
-4. Complete the Attack and Damage contracts required by the matrix, preserving
-   distinct calculation, mitigation, harm, and defeat stages plus every raw and
-   derived output consumers may need.
-5. Add the core combat-session decision/event protocol for human, automated, and
-   mixed control, injected randomness, deterministic replay, and a rules-defined
-   terminal state.
-6. Rework or replace the present consumers. Demonstrate two core-generated
-   characters completing combat under each of the three Games without duplicated
-   mechanics.
-7. Package that vertical slice as the partner/funding proof. UI polish, broad
-   hosted smoke, and unrelated beta hardening remain secondary unless they block
-   the demonstration or controlled beta.
+The remaining unsettled options in `OpenQuestions.md` stay nonbinding.
+`CharGenPlan.md` and `CoreSystemCoveragePlan.md` supply detail for the matching
+`TODO.md` items.
 
 Build from the repo root:
 

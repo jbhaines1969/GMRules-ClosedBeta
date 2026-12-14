@@ -1,6 +1,6 @@
 # GMRules Closed Beta Project Notes
 
-Updated: 2026-09-07
+Updated: 2026-12-14
 
 ## Current Status
 
@@ -507,8 +507,9 @@ UX and copy:
 
 ## Current Development Priority
 
-The immediate product priority is complete core-owned Character Generation and a
-usable character file, followed by the action-sequence consumer. `CharGenPlan.md`
+Order and current item live in `TODO.md`. The immediate product priority is
+complete core-owned Character Generation and a usable character file, followed by
+the action-sequence consumer. `CharGenPlan.md`
 defines four gates: resumable session foundation, first complete Game, three-system
 proof, and product presenter. Revision binding, contributions/dependencies,
 persistence, documentation, and core-only consumer tests begin in the foundation.
@@ -542,30 +543,12 @@ UX and contract probes but may be rebuilt rather than preserved.
 
 ## Best Path Forward
 
-1. Follow Phase A of `CharGenPlan.md`: audit the existing core/consumer character
-   state, select three systems and the first delivery, and prove the foundation.
+Order lives in `TODO.md`: P0 to P7 for the current milestone, then the W, B, UI, Q,
+and L groups. This file does not keep a second ordered list.
 
-2. Complete and round-trip the first Game's legal character through the core-only
-   controller, growing dependency, persistence, and rejection tests throughout.
-
-3. Expand to two characters per Game across three systems, then adapt or replace
-   the web presenter without consumer mechanics.
-
-4. Complete Attack and Damage Resolution in core. Close the support-matrix gaps,
-   preserve all named/raw/derived outputs required downstream, and implement
-   calculation, mitigation, harm, and defeat without collapsing the stages.
-
-5. Add the combat-session decision protocol and event stream. Automated policy,
-   human UI, and mixed control must answer the same `DecisionRequired` contract;
-   none may calculate mechanical consequences.
-
-6. Rework or replace the current one-round combat PoC and Character Generator as
-   thin consumers. Demonstrate two core-generated characters completing combat
-   under each of the three Games, including deterministic replay cases.
-
-7. Package the partner/funding demonstration around the architectural result:
-   changing the Game changes the rules, while the consumer contract and interface
-   remain stable.
+`CharGenPlan.md` and `CoreSystemCoveragePlan.md` hold the detail and acceptance
+evidence for those items. If any of these documents disagree about what comes
+next, `TODO.md` wins.
 
 Closed-beta operations, migration coverage, real-ruleset entry, UI polish, and
 production hardening remain important but are secondary unless they directly

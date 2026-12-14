@@ -8,6 +8,9 @@ Before making changes, read these root files:
 - `PROJECT_NOTES.md`
 - `TODO.md`
 - `PROJECT_STRUCTURE.md`
+- `CoreSystemCoveragePlan.md` for the route from one demonstration system to any
+  publicly licensed ruleset, including the rule that core gains generic
+  primitives, never system-specific code.
 - `PRODUCT_DESIGN_CONTEXT.md` for product-design, UX, workflow, information-hierarchy, or user-facing-copy work.
 - `USER.md` if it exists locally. It is ignored by Git and contains user-specific collaboration preferences.
 
@@ -85,6 +88,11 @@ Notes:
   fault class that broke the Character Generator Point Buy screen. It installs
   Acorn into ignored `target/js-scope-tools/` on first use and exits non-zero on
   findings. Skip it only where Node is unavailable, and say so in the handoff.
+- Also run `node tools/web-js-render-smoke/render-smoke.js` after changing a
+  Character Generator screen. It loads `app.js` in a stubbed DOM, stubs the API,
+  renders every Character Generator screen, and fails if a screen throws, reports
+  an error, or gets stuck on its loading line. Add new Character Generator screens
+  to its screen list.
 
 ## Web Runtime
 
@@ -123,15 +131,13 @@ Important configuration keys are read as Java system properties or environment v
 - Static web app: `gmrules-builder/src/main/resources/web/app.js`
 - Strings: `gmrules-builder/src/main/resources/i18n/strings.properties`
 
-## Current Priority Order
+## Backlog And Precedence
 
-Follow `TODO.md` order unless the user redirects:
+Follow `TODO.md` order unless the user redirects. `TODO.md` is the only ordered
+backlog: P0 to P7 for the current milestone, then the W, B, UI, Q, and L groups.
 
-1. Select the three demonstration systems and define their complete
-   character/combat support matrix.
-2. Audit current consumers and settle public core boundaries before expanding UI.
-3. Complete combat-ready Character Generation in core.
-4. Complete Attack, Damage, Harm, combat-session, decision, and event contracts in
-   core.
-5. Prove consumer independence with automated and player-input full combats for
-   two core-generated characters under each Game.
+- `CharGenPlan.md` supplies detail for the character-generation items and holds no
+  separate order.
+- `CoreSystemCoveragePlan.md` supplies detail for the platform items and holds no
+  separate order.
+- If either plan disagrees with `TODO.md`, correct the plan.
