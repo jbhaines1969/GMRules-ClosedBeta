@@ -74,8 +74,19 @@ an ineligible Class, so the direct gate and construction cannot disagree.
 `char.class-selection` is SUPPORTED when the Game defines Classes and
 UNSUPPORTED with a reason when it does not. `ClassSelectionTest` covers the
 match, the refusal, the contract status, and both construction paths. Still open
-in P3.2: exclusions, alignment and multiclass limits, Class grants, and the
-Skill-point budget.
+in P3.2: exclusions, alignment and multiclass limits, the Skill-point budget,
+and the session decision for the Class choice.
+
+Contract 1.8 applies Class grants in core. `ClassGrants.of(characterClass, level)`
+reads Class Skills, automatic Skills, weapon, armor, tool, and saving-throw
+proficiencies, and the resource amount for the level. `GMRCharacter.applyClassGrants`
+adds granted Skills without lowering a draft rank and sets proficiencies and
+resources. `GMRCharacter.applyClass(game, classId)` checks the Class through
+`ClassSelection` first, then clears the old Class Skills, proficiencies, and
+resources before it applies the new grant. A refused Class leaves the character
+unchanged. Construction applies the same grants for a supplied Class id.
+`ClassGrantsTest` covers the grant contents, both refusals, the draft-rank case,
+and recalculation across a Class change.
 
 Contract 1.3 adds TODO P2.3: `Contribution` with `ContributionKind` provenance,
 `ContributionLedger` with monotonic revision and transitive retraction,

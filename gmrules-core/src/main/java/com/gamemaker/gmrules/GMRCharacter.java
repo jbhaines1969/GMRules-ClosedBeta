@@ -16,6 +16,7 @@ import com.gamemaker.gmrules.CharacterElements.Heritage;
 import com.gamemaker.gmrules.CharacterElements.Race;
 import com.gamemaker.gmrules.CharacterElements.Skill;
 import com.gamemaker.gmrules.GameMechanics.ClassSelection;
+import com.gamemaker.gmrules.GameMechanics.ClassGrants;
 import com.gamemaker.gmrules.GameElements.Armor;
 import com.gamemaker.gmrules.GameElements.Currency;
 import com.gamemaker.gmrules.GameElements.Equipment;
@@ -91,6 +92,12 @@ public final class GMRCharacter implements Serializable {
     private int diceSubstitutionsUsed = 0;
     private Map<String, Integer> rollAdjustmentUses = new LinkedHashMap<>();
     private Map<String, Integer> rollAdjustmentResourceSpent = new LinkedHashMap<>();
+    private int classLevel = 1;
+    private List<String> weaponProficiencyIds = new ArrayList<>();
+    private List<String> armorProficiencyIds = new ArrayList<>();
+    private List<String> toolProficiencyIds = new ArrayList<>();
+    private List<String> savingThrowProficiencyIds = new ArrayList<>();
+    private Map<String, Integer> classResourceAmounts = new LinkedHashMap<>();
 
     public GMRCharacter() {
     }
@@ -259,6 +266,9 @@ public final class GMRCharacter implements Serializable {
         character.setRacialTraitNames(safeInput.racialTraitNames);
         character.setBackgroundSkills(resolvedBackgroundSkills);
         character.setClassSkills(resolvedClassSkills);
+        if (resolvedClass != null && !safeInput.characterClassId.isEmpty()) {
+            character.applyClassGrants(safeGame, ClassGrants.of(resolvedClass, 1));
+        }
         character.setSelectedSkills(resolvedSelectedSkills);
         character.setSelectedSpells(resolvedSpells);
         character.setSelectedWeapons(resolvedWeapons);
@@ -389,6 +399,96 @@ public final class GMRCharacter implements Serializable {
         rollAdjustmentResourceSpent = copyNonNegativeMap(values);
     }
 
+    public int getClassLevel() { return Math.max(1, classLevel); }
+    public void setClassLevel(int value) { classLevel = Math.max(1, value); }
+    public List<String> getWeaponProficiencyIds() { return List.copyOf(weaponProficiencyIds); }
+    public List<String> getArmorProficiencyIds() { return List.copyOf(armorProficiencyIds); }
+    public List<String> getToolProficiencyIds() { return List.copyOf(toolProficiencyIds); }
+    public List<String> getSavingThrowProficiencyIds() { return List.copyOf(savingThrowProficiencyIds); }
+    public Map<String, Integer> getClassResourceAmounts() {
+        return Collections.unmodifiableMap(classResourceAmounts);
+    }
+
+    /**
+     * Sets a new Character Class and replaces everything the old Class granted.
+     *
+     * <p>Core checks the Class against the current Attribute scores, then clears
+     * the old Class Skills, proficiencies, and resources before it applies the new
+     * grants. A refused Class leaves the character unchanged.</p>
+     *
+     * @throws IllegalStateException when the Class is unknown or ineligible
+     */
+    public void applyClass(Game game, String classId) {
+        Game safeGame = Objects.requireNonNullElseGet(game, () -> new Game(""));
+        ClassSelection.Result selection = safeGame.selectClass(classId, attributeScoresAsIds());
+        if (!selection.isEligible()) {
+            throw new IllegalStateException(
+                "The Class is not available: " + selection.getReason() + "."
+            );
+        }
+        CharacterClass resolved = safeGame
+            .getElementRegistry(ElementRegistryKey.CHARACTER_CLASSES)
+            .getById(selection.getClassId());
+        if (resolved == null
+            || !Objects.toString(resolved.getId(), "").equals(selection.getClassId())) {
+            throw new IllegalStateException(
+                "The Class " + selection.getClassId() + " is not available."
+            );
+        }
+        classSkills = new LinkedHashMap<>();
+        weaponProficiencyIds = new ArrayList<>();
+        armorProficiencyIds = new ArrayList<>();
+        toolProficiencyIds = new ArrayList<>();
+        savingThrowProficiencyIds = new ArrayList<>();
+        classResourceAmounts = new LinkedHashMap<>();
+        setCharacterClass(resolved, true);
+        applyClassGrants(safeGame, ClassGrants.of(resolved, classLevel));
+    }
+
+    /**
+     * Adds the grants a Class gives. Existing Skill ranks stay as they are, so a
+     * draft rank is never lowered by a granted Skill.
+     */
+    public void applyClassGrants(Game game, ClassGrants grants) {
+        ClassGrants safeGrants = Objects.requireNonNullElseGet(grants, () -> ClassGrants.of(null, 1));
+        Game safeGame = Objects.requireNonNullElseGet(game, () -> new Game(""));
+        Map<String, Skill> skills = new LinkedHashMap<>();
+        for (Skill skill : safeGame.getElementRegistry(ElementRegistryKey.SKILLS).getAllReadOnly()) {
+            skills.put(Objects.toString(skill.getId(), ""), skill);
+        }
+        List<String> granted = new ArrayList<>(safeGrants.classSkillIds());
+        granted.addAll(safeGrants.automaticSkillIds());
+        for (String skillId : granted) {
+            Skill skill = skills.get(skillId);
+            if (skill != null && !hasSkillGrant(classSkills, skillId)) {
+                classSkills.put(skill, 0);
+            }
+        }
+        weaponProficiencyIds = new ArrayList<>(safeGrants.weaponProficiencyIds());
+        armorProficiencyIds = new ArrayList<>(safeGrants.armorProficiencyIds());
+        toolProficiencyIds = new ArrayList<>(safeGrants.toolProficiencyIds());
+        savingThrowProficiencyIds = new ArrayList<>(safeGrants.savingThrowProficiencyIds());
+        classResourceAmounts = new LinkedHashMap<>(safeGrants.resourceAmounts());
+        classLevel = safeGrants.level();
+    }
+
+    private static boolean hasSkillGrant(Map<Skill, Integer> skills, String skillId) {
+        for (Skill skill : skills.keySet()) {
+            if (Objects.toString(skill.getId(), "").equals(skillId)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private Map<String, Integer> attributeScoresAsIds() {
+        LinkedHashMap<String, Integer> scores = new LinkedHashMap<>();
+        for (Map.Entry<Attribute, Integer> entry : attributeScores.entrySet()) {
+            scores.put(entry.getKey().getId(), entry.getValue());
+        }
+        return scores;
+    }
+
     private void copyFrom(GMRCharacter source) {
         GMRCharacter copy = snapshot(source);
         id = copy.id;
@@ -424,6 +524,12 @@ public final class GMRCharacter implements Serializable {
         diceSubstitutionsUsed = copy.diceSubstitutionsUsed;
         rollAdjustmentUses = copy.rollAdjustmentUses;
         rollAdjustmentResourceSpent = copy.rollAdjustmentResourceSpent;
+        classLevel = copy.classLevel;
+        weaponProficiencyIds = copy.weaponProficiencyIds;
+        armorProficiencyIds = copy.armorProficiencyIds;
+        toolProficiencyIds = copy.toolProficiencyIds;
+        savingThrowProficiencyIds = copy.savingThrowProficiencyIds;
+        classResourceAmounts = copy.classResourceAmounts;
     }
 
     private void readObject(ObjectInputStream stream) throws IOException, ClassNotFoundException {
@@ -456,6 +562,12 @@ public final class GMRCharacter implements Serializable {
         setDiceSubstitutionsUsed(diceSubstitutionsUsed);
         setRollAdjustmentUses(rollAdjustmentUses);
         setRollAdjustmentResourceSpent(rollAdjustmentResourceSpent);
+        classLevel = Math.max(1, classLevel);
+        weaponProficiencyIds = copyStrings(weaponProficiencyIds);
+        armorProficiencyIds = copyStrings(armorProficiencyIds);
+        toolProficiencyIds = copyStrings(toolProficiencyIds);
+        savingThrowProficiencyIds = copyStrings(savingThrowProficiencyIds);
+        classResourceAmounts = copyNonNegativeMap(classResourceAmounts);
     }
 
     private static <T extends GameElement> T resolveOptional(

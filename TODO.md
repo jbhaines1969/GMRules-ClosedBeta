@@ -140,8 +140,14 @@ the rules; the consumer contract and interface stay the same.
   typed reason: unknown id or a missing Attribute minimum. The gate also runs in
   `GMRCharacter.construct`, which refuses an ineligible Class with an
   `INVALID_SELECTION` diagnostic. `char.class-selection` is a contract capability
-  at 1.7. **Still open:** exclusions and alignment or multiclass limits, applying
-  Class grants, and the Skill-point budget.
+  at 1.7. **Grants:** `ClassGrants.of(characterClass, level)` reads Class Skills,
+  automatic Skills, weapon, armor, tool, and saving-throw proficiencies, and the
+  resource amount for the level. `GMRCharacter.applyClassGrants(...)` applies them
+  without lowering a draft rank, and `GMRCharacter.applyClass(...)` clears the old
+  grants before it applies the new Class, so a Class change leaves no stale Skill,
+  proficiency, or resource. Construction applies the same grants. Contract is 1.8.
+  **Still open:** exclusions and alignment or multiclass limits, the Skill-point
+  budget, and a session decision for the Class choice.
 - [ ] **P3.3** Integrate Skills and required abilities: character-owned state,
   granted versus selected ranks, overlaps, specialisation only where required.
 - [ ] **P3.4** Add starting resources and minimal owned-item state: stable instance

@@ -413,6 +413,7 @@ GameMechanics/
 |-- AttributeGenerationMethod.java
 |-- AttributeGenerationResolver.java
 |-- BackgroundSelection.java
+|-- ClassGrants.java
 |-- ClassSelection.java
 |-- CombatMethod.java
 |-- DefenseMethod.java
@@ -432,6 +433,15 @@ reason: an unknown id, a playable-flag refusal, a race restriction, or a missing
 Attribute minimum. A consumer chooses among the eligible options and never
 decides legality. `GMRCharacter.construct` runs the same Class gate, so a
 character cannot enter with a Class whose Attribute requirement it fails.
+
+`ClassGrants.of(characterClass, level)` reads what a Class gives: Class Skills,
+automatic Skills, weapon, armor, tool, and saving-throw proficiencies, and the
+resource amount for the level. `GMRCharacter.applyClassGrants(game, grants)` adds
+the granted Skills without lowering a draft rank, and sets the proficiencies and
+resources. `GMRCharacter.applyClass(game, classId)` checks the Class through
+`ClassSelection`, clears the old Class Skills, proficiencies, and resources, and
+applies the new grants, so a Class change leaves no stale grant. Construction
+applies the same grants for a supplied Class id.
 
 ### Session
 
