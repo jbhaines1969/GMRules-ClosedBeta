@@ -169,6 +169,151 @@ class ContributionLedgerTest {
         assertEquals(List.of("c-attr"), mod.dependsOn());
     }
 
+    private static ContributionCalculator sumCalculator() {
+        return (target, dependencies) -> {
+            int total = 0;
+            for (Contribution dependency : dependencies) {
+                total += dependency.amount();
+            }
+            return java.util.OptionalInt.of(total);
+        };
+    }
+
+    private static ContributionLedger ledgerWithTotal() {
+        return ContributionLedger.EMPTY
+            .apply(base())
+            .ledger()
+            .apply(dependent())
+            .ledger()
+            .apply(Contribution.calculated(
+                "c-total",
+                "attr:str",
+                12,
+                List.of("c-attr", "c-mod"),
+                3
+            ))
+            .ledger();
+    }
+
+    @Test
+    void retractRebuildsCalculatedValueFromRemainingDependencies() {
+        ContributionLedger ledger = ledgerWithTotal();
+
+        ContributionChange change = ledger.retract("c-mod", sumCalculator());
+
+        assertTrue(change.accepted());
+        assertEquals(List.of("c-mod", "c-total"), change.affectedIds());
+        assertTrue(change.ledger().contains("c-attr"));
+        assertTrue(change.ledger().contains("c-total"));
+        assertEquals(10, change.ledger().find("c-total").orElseThrow().amount());
+        assertEquals(ContributionKind.CALCULATED,
+            change.ledger().find("c-total").orElseThrow().kind());
+    }
+
+    @Test
+    void returningDependencyRestoresCalculatedValue() {
+        ContributionLedger ledger = ledgerWithTotal();
+        ContributionLedger reduced = ledger.retract("c-mod", sumCalculator()).ledger();
+
+        Contribution replayed = Contribution.selected(
+            "c-mod",
+            "attr:str",
+            "decision-1",
+            "boost-strength",
+            2,
+            List.of("c-attr"),
+            4
+        );
+        ContributionChange restored = reduced.apply(replayed, sumCalculator());
+
+        assertTrue(restored.accepted());
+        assertTrue(restored.ledger().contains("c-total"));
+        assertEquals(12, restored.ledger().find("c-total").orElseThrow().amount());
+    }
+
+    @Test
+    void calculatedValueIsRemovedWhenItsDependenciesCannotBeRebuilt() {
+        ContributionLedger ledger = ledgerWithTotal();
+
+        ContributionChange change = ledger.retract("c-attr", sumCalculator());
+
+        assertFalse(change.ledger().contains("c-attr"));
+        assertFalse(change.ledger().contains("c-mod"));
+        assertFalse(change.ledger().contains("c-total"));
+        assertEquals(List.of("c-attr", "c-mod", "c-total"), change.affectedIds());
+    }
+
+    @Test
+    void retractWithoutCalculatorStillDeletesCalculatedValue() {
+        ContributionLedger ledger = ledgerWithTotal();
+
+        ContributionChange change = ledger.retract("c-mod");
+
+        assertFalse(change.ledger().contains("c-total"));
+    }
+
+    private static ContributionCalculator chainedCalculator() {
+        return (target, dependencies) -> {
+            if (dependencies.isEmpty()) {
+                return java.util.OptionalInt.empty();
+            }
+            if (target.id().equals("c-top")) {
+                return java.util.OptionalInt.of(dependencies.get(0).amount() * 2);
+            }
+            int total = 0;
+            for (Contribution dependency : dependencies) {
+                total += dependency.amount();
+            }
+            return java.util.OptionalInt.of(total);
+        };
+    }
+
+    @Test
+    void retractionRebuildsTwoChainedCalculatedValues() {
+        ContributionLedger ledger = ContributionLedger.EMPTY
+            .apply(base())
+            .ledger()
+            .apply(dependent())
+            .ledger()
+            .apply(Contribution.calculated(
+                "c-mid", "attr:str", 12, List.of("c-attr", "c-mod"), 3))
+            .ledger()
+            .apply(Contribution.calculated(
+                "c-top", "attr:str", 24, List.of("c-mid"), 4))
+            .ledger();
+
+        ContributionChange change = ledger.retract("c-mod", chainedCalculator());
+
+        assertTrue(change.accepted());
+        assertEquals(10, change.ledger().find("c-mid").orElseThrow().amount());
+        assertEquals(20, change.ledger().find("c-top").orElseThrow().amount());
+    }
+
+    @Test
+    void applyRebuildsChainedCalculatedValuesWhenDependentIsListedFirst() {
+        Contribution top = Contribution.calculated(
+            "c-top", "attr:str", 0, List.of("c-mid", "c-mod"), 2);
+        Contribution mid = Contribution.calculated(
+            "c-mid", "attr:str", 0, List.of("c-attr", "c-mod"), 2);
+        ContributionLedger ledger = ContributionLedger.of(
+            List.of(base(), top, mid));
+        Contribution boost = Contribution.selected(
+            "c-mod",
+            "attr:str",
+            "decision-1",
+            "boost-strength",
+            2,
+            List.of(),
+            3
+        );
+
+        ContributionChange change = ledger.apply(boost, chainedCalculator());
+
+        assertTrue(change.accepted());
+        assertEquals(12, change.ledger().find("c-mid").orElseThrow().amount());
+        assertEquals(24, change.ledger().find("c-top").orElseThrow().amount());
+    }
+
     @Test
     void rulesRevisionBindsToGameAndVersion() {
         com.gamemaker.gmrules.Game game = new com.gamemaker.gmrules.Game("Rules", "1.0", "Author");

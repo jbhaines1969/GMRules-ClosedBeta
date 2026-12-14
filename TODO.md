@@ -83,13 +83,16 @@ the rules; the consumer contract and interface stay the same.
 - [ ] **P2.3** Establish revision, contribution, and dependency semantics: exact
   rules-revision binding, character-to-Game compatibility, contribution categories,
   revision and retraction, atomic and idempotent answers, minimal dependency model,
-  safe recalculation (A4). **Partly done at contract 1.3:** `Contribution`,
-  `ContributionLedger`, `ContributionChange`, and `RulesRevision` exist. A repeated
-  identical write is a no-op; a reused id with new content, a missing dependency, or
-  an older revision is refused. Retraction removes dependents transitively.
-  **Still open:** safe recalculation. Retraction deletes calculated values instead
-  of rebuilding them, so a derived value never returns. `RulesRevision` is not yet
-  checked when a character loads. The item stays open until the session recalculates.
+  safe recalculation (A4). **Done:** `Contribution`, `ContributionLedger`,
+  `ContributionChange`, and `RulesRevision` exist. A repeated identical write is a
+  no-op; a reused id with new content, a missing dependency, or an older revision
+  is refused. Retraction removes dependents transitively. With a
+  `ContributionCalculator`, `retract(id, calculator)` rebuilds a calculated value
+  from the dependencies that remain instead of deleting it, and
+  `apply(contribution, calculator)` rebuilds it again when the dependency returns.
+  Chained calculated values settle in any list order, because the rebuild loop
+  repeats until no amount changes. **Still open:** `RulesRevision` is not checked
+  when a character or session loads through `GameIO`.
 - [ ] **P2.4** Add session persistence and deterministic randomness: versioned
   session format, save and resume, injected and recorded randomness, generation
   receipt, legacy evidence migration (A5). **Done:** `RollTape` records every die

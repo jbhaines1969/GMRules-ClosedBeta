@@ -17,7 +17,7 @@ package com.gamemaker.gmrules.contract;
 public record ContractVersion(int major, int minor) {
 
     /** The contract version this build of core publishes. */
-    public static final ContractVersion CURRENT = new ContractVersion(1, 4);
+    public static final ContractVersion CURRENT = new ContractVersion(1, 5);
 
     public ContractVersion {
         if (major < 0 || minor < 0) {

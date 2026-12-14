@@ -65,6 +65,19 @@ public record Contribution(
         );
     }
 
+    /** A value core derives from other contributions. */
+    public static Contribution calculated(
+        String id,
+        String targetId,
+        int amount,
+        List<String> dependsOn,
+        long revision
+    ) {
+        return new Contribution(
+            id, targetId, ContributionKind.CALCULATED, "", "", amount, dependsOn, revision
+        );
+    }
+
     /** A contribution produced by a decision answer. */
     public static Contribution selected(
         String id,

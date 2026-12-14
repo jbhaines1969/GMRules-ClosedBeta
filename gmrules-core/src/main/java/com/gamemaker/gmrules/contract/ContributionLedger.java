@@ -131,6 +131,154 @@ public final class ContributionLedger {
         return ContributionChange.applied(new ContributionLedger(copy), List.copyOf(removed));
     }
 
+    /**
+     * Removes one contribution and rebuilds the calculated values that depended
+     * on it.
+     *
+     * <p>A calculated contribution that can be rebuilt from the values that
+     * remain is kept, with a new amount and the same id. One that cannot be
+     * rebuilt is removed. The returned change lists every id that changed.</p>
+     */
+    public ContributionChange retract(String id, ContributionCalculator calculator) {
+        Objects.requireNonNull(calculator, "A calculator is required.");
+        String key = Objects.toString(id, "").trim();
+        if (!byId.containsKey(key)) {
+            return ContributionChange.refused(this, ContributionFault.UNKNOWN_CONTRIBUTION);
+        }
+        Set<String> removedIds = new TreeSet<>(dependentsOf(key));
+        removedIds.add(key);
+
+        List<Contribution> working = new ArrayList<>();
+        List<Contribution> candidates = new ArrayList<>();
+        for (Contribution contribution : contributions) {
+            if (removedIds.contains(contribution.id())) {
+                candidates.add(contribution);
+            } else {
+                working.add(contribution);
+            }
+        }
+
+        Set<String> rebuilt = rebuild(working, candidates, calculator);
+        Set<String> affected = new TreeSet<>(removedIds);
+        affected.addAll(rebuilt);
+        return ContributionChange.applied(
+            new ContributionLedger(working),
+            List.copyOf(affected)
+        );
+    }
+
+    /**
+     * Adds one contribution and rebuilds the calculated values that depend on it.
+     *
+     * <p>This is how a rebuilt value returns after its dependency comes back.</p>
+     */
+    public ContributionChange apply(Contribution contribution, ContributionCalculator calculator) {
+        Objects.requireNonNull(calculator, "A calculator is required.");
+        ContributionChange added = apply(contribution);
+        if (!added.accepted() || added.unchanged()) {
+            return added;
+        }
+        List<Contribution> working = new ArrayList<>(added.ledger().contributions());
+        Set<String> changed = new TreeSet<>();
+        changed.add(contribution.id());
+
+        boolean progress = true;
+        while (progress) {
+            progress = false;
+            for (int index = 0; index < working.size(); index++) {
+                Contribution target = working.get(index);
+                if (target.kind() != ContributionKind.CALCULATED
+                    || target.id().equals(contribution.id())) {
+                    continue;
+                }
+                if (!dependsOnAny(target, changed)) {
+                    continue;
+                }
+                List<Contribution> dependencies = presentDependencies(working, target);
+                if (dependencies.isEmpty() && !target.dependsOn().isEmpty()) {
+                    continue;
+                }
+                java.util.OptionalInt value = calculator.recalculate(target, dependencies);
+                if (value.isEmpty() || value.getAsInt() == target.amount()) {
+                    continue;
+                }
+                working.set(index, withAmount(target, value.getAsInt()));
+                changed.add(target.id());
+                progress = true;
+            }
+        }
+        Set<String> affected = new TreeSet<>(changed);
+        return ContributionChange.applied(new ContributionLedger(working), List.copyOf(affected));
+    }
+
+    private static Set<String> rebuild(
+        List<Contribution> working,
+        List<Contribution> candidates,
+        ContributionCalculator calculator
+    ) {
+        Set<String> rebuilt = new TreeSet<>();
+        boolean progress = true;
+        while (progress) {
+            progress = false;
+            for (Contribution candidate : candidates) {
+                if (candidate.kind() != ContributionKind.CALCULATED
+                    || rebuilt.contains(candidate.id())) {
+                    continue;
+                }
+                List<Contribution> dependencies = presentDependencies(working, candidate);
+                if (dependencies.isEmpty() && !candidate.dependsOn().isEmpty()) {
+                    continue;
+                }
+                java.util.OptionalInt value = calculator.recalculate(candidate, dependencies);
+                if (value.isEmpty()) {
+                    continue;
+                }
+                working.add(withAmount(candidate, value.getAsInt()));
+                rebuilt.add(candidate.id());
+                progress = true;
+            }
+        }
+        return rebuilt;
+    }
+
+    private static boolean dependsOnAny(Contribution target, Set<String> ids) {
+        for (String dependency : target.dependsOn()) {
+            if (ids.contains(dependency)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static List<Contribution> presentDependencies(
+        List<Contribution> working,
+        Contribution target
+    ) {
+        List<Contribution> found = new ArrayList<>();
+        for (String dependency : target.dependsOn()) {
+            for (Contribution candidate : working) {
+                if (candidate.id().equals(dependency)) {
+                    found.add(candidate);
+                    break;
+                }
+            }
+        }
+        return found;
+    }
+
+    private static Contribution withAmount(Contribution source, int amount) {
+        return new Contribution(
+            source.id(),
+            source.targetId(),
+            source.kind(),
+            source.sourceDecisionId(),
+            source.sourceOptionId(),
+            amount,
+            source.dependsOn(),
+            source.revision()
+        );
+    }
+
     /** Ids that depend on {@code id}, directly or through other contributions. */
     public Set<String> dependentsOf(String id) {
         String key = Objects.toString(id, "").trim();

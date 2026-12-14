@@ -39,9 +39,15 @@ minimum spend. Both modes are proven by tracked tests. Contract 1.4 adds
 Game version, with ledger, events, revision, and pending decision intact.
 `session.decisions` and `session.contributions` now report SUPPORTED because the
 session really runs them; `char.creation-session` stays UNSUPPORTED because there
-is no general creation session yet. `AttributeSessionEndToEndTest`
-proves a consumer can do this with choices only. P2.3 was marked complete in error:
-safe recalculation is not implemented, so it is open again and TODO says so.
+is no general creation session yet.
+
+Contract 1.5 closes the recalculation half of TODO P2.3. `ContributionCalculator`
+lets a retraction rebuild a calculated value from the dependencies that remain,
+and a later re-add rebuilds it again. Chained calculated values settle in any
+list order: the rebuild loop repeats until no amount changes, and it skips a
+target only when the calculator returns the amount the target already holds.
+Still open in P2.3: `RulesRevision` is not checked when a character or session
+loads through `GameIO`.
 
 Contract 1.3 adds TODO P2.3: `Contribution` with `ContributionKind` provenance,
 `ContributionLedger` with monotonic revision and transitive retraction,

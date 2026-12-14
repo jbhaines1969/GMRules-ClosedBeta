@@ -453,6 +453,7 @@ generation type.
 contract/
 |-- CapabilityIds.java
 |-- Contribution.java
+|-- ContributionCalculator.java
 |-- ContributionChange.java
 |-- ContributionFault.java
 |-- ContributionKind.java
@@ -490,7 +491,10 @@ is complete and legal.
 
 `ContributionLedger` keeps values with provenance, a monotonic revision, and
 retraction that removes dependents in one step. A repeated identical write is a
-no-op, so a retried answer is safe. `RulesRevision` binds a character or session
+no-op, so a retried answer is safe. A `ContributionCalculator` rebuilds a
+calculated value from the dependencies that remain, so retracting one input
+changes the derived value instead of deleting it, and re-adding the input
+restores it. `RulesRevision` binds a character or session
 to one Game and Game version. `RollTape` records every die result or replays a
 recorded run exactly, and refuses a missing or mismatched roll.
 
