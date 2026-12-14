@@ -14,6 +14,7 @@ import com.gamemaker.gmrules.CharacterElements.*;
 import com.gamemaker.gmrules.GameElements.*;
 import com.gamemaker.gmrules.GameMechanics.*;
 import com.gamemaker.gmrules.SupportElements.*;
+import com.gamemaker.gmrules.contract.*;
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.time.LocalDateTime;
@@ -1447,6 +1448,136 @@ public class Game extends GameElement {
     public void setCombatMethod(CombatMethod combatMethod) {
         this.combatMethod = Objects.requireNonNullElseGet(combatMethod, () -> new CombatMethod("Combat"));
         updateLastModified();
+    }
+
+    // === CONTRACT ===
+
+    /**
+     * Exact identity a character or session records, so it can be checked
+     * against the Game that later loads it.
+     */
+    public RulesRevision rulesRevision() {
+        return new RulesRevision(getId(), getName(), getVersion(), ContractVersion.CURRENT);
+    }
+
+    /**
+     * Published, transport-neutral view of what core can execute for this Game.
+     * A consumer reads this before it acts and never inspects configuration
+     * flags to choose a mechanic.
+     */
+    public GameContract contract() {
+        List<ContractCapability> values = new ArrayList<>();
+
+        values.add(ContractCapability.supported(CapabilityIds.CATALOG, 1));
+        values.add(ContractCapability.supported(CapabilityIds.RANDOM_DICE, 1));
+        values.add(ContractCapability.supported(
+            CapabilityIds.RANDOM_REPLAY,
+            1,
+            List.of(CapabilityIds.RANDOM_DICE)
+        ));
+
+        boolean generatesAttributes = !Objects.toString(
+            attributeGenerationMethod.getGenerationType(),
+            ""
+        ).trim().isBlank();
+        values.add(generatesAttributes
+            ? ContractCapability.supported(CapabilityIds.ATTRIBUTE_GENERATION, 1)
+            : ContractCapability.unsupported(
+                CapabilityIds.ATTRIBUTE_GENERATION,
+                1,
+                "The Game declares no Attribute generation type."
+            ));
+
+        values.add(ContractCapability.unsupported(
+            CapabilityIds.CREATION_SESSION,
+            1,
+            "Core has no character-creation session contract yet."
+        ));
+        values.add(ContractCapability.unsupported(
+            CapabilityIds.CHARACTER_FINALISATION,
+            1,
+            "Core cannot validate and finalise a complete character yet."
+        ));
+        values.add(generatesAttributes
+            ? ContractCapability.supported(
+                CapabilityIds.SESSION_DECISIONS,
+                1,
+                List.of(CapabilityIds.ATTRIBUTE_GENERATION)
+            )
+            : ContractCapability.unsupported(
+                CapabilityIds.SESSION_DECISIONS,
+                1,
+                "No generation type is declared, so no decision session can run."
+            ));
+        values.add(generatesAttributes
+            ? ContractCapability.supported(
+                CapabilityIds.SESSION_CONTRIBUTIONS,
+                1,
+                List.of(CapabilityIds.SESSION_DECISIONS)
+            )
+            : ContractCapability.unsupported(
+                CapabilityIds.SESSION_CONTRIBUTIONS,
+                1,
+                "No session runs, so no contributions are recorded."
+            ));
+        values.add(ContractCapability.supported(
+            CapabilityIds.SESSION_PERSISTENCE,
+            1,
+            List.of(CapabilityIds.RANDOM_REPLAY)
+        ));
+
+        boolean generatesAttacks = attackMethod.isDiceRolled();
+        values.add(generatesAttacks
+            ? ContractCapability.supported(CapabilityIds.ATTACK_GENERATION, 1)
+            : ContractCapability.unsupported(
+                CapabilityIds.ATTACK_GENERATION,
+                1,
+                "The Game does not configure attack dice."
+            ));
+        values.add(generatesAttacks
+            ? ContractCapability.supported(
+                CapabilityIds.ATTACK_RESOLUTION,
+                1,
+                List.of(CapabilityIds.ATTACK_GENERATION)
+            )
+            : ContractCapability.unsupported(
+                CapabilityIds.ATTACK_RESOLUTION,
+                1,
+                "Attack resolution needs an attack generation source."
+            ));
+
+        values.add(ContractCapability.unsupported(
+            CapabilityIds.DAMAGE_RESOLUTION,
+            1,
+            "Core has no damage resolution pipeline yet."
+        ));
+        values.add(ContractCapability.unsupported(
+            CapabilityIds.COMBAT_SESSION,
+            1,
+            "Core has no combat session contract yet."
+        ));
+        values.add(ContractCapability.unsupported(
+            CapabilityIds.INITIATIVE,
+            1,
+            "Only a data-only combat element describes initiative; core does not execute turn order."
+        ));
+        values.add(ContractCapability.unsupported(
+            CapabilityIds.SAVES,
+            1,
+            "The save element is data only; core does not execute saves."
+        ));
+        values.add(ContractCapability.unsupported(
+            CapabilityIds.LEVELING,
+            1,
+            "The leveling element is data only; core does not execute leveling."
+        ));
+        values.add(ContractCapability.unsupported(
+            CapabilityIds.ARMOR_CLASS,
+            1,
+            "The armor class element is data only; core does not compute an armor class value."
+        ));
+
+        return GameContract.of(ContractVersion.CURRENT, values);
     }
 
     public LevelingMethod getLevelingMethod() { return levelingMethod; }
