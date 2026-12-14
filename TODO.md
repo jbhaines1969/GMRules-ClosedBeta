@@ -105,8 +105,12 @@ the rules; the consumer contract and interface stay the same.
   session as versioned text and `AttributeGenerationSession.resume(...)` rebuilds
   it on the same Game version. A newer contract version, another Game version, or
   a different generation type is refused with a reason. Resume matches an
-  uninterrupted run. **Still open:** generation receipt and legacy evidence
-  migration.
+  uninterrupted run. A finalised session issues a `GenerationReceipt` through
+  `receipt()`: the Game revision, generation type, rolled sets, kept set, final
+  values, point counters, revision, and ledger. The receipt writes as text and
+  reads back, and an open or invalid session refuses to issue one.
+  `GenerationReceiptTest` proves the refusals, both generation types, and the text
+  round trip. **Still open:** legacy evidence migration.
 - [ ] **P2.5** Implement Attribute decisions, random outcomes, and authoritative
   Attribute state, then the core-only controller. Exercise lifecycle and failure
   cases. **Prove Gate A** (A6). **Progress:** `AttributeGenerationSession` executes

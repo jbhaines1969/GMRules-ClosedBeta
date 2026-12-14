@@ -53,8 +53,17 @@ match. `GameIO.readSession(path, game, tape)` loads a saved session file, refuse
 a mismatch with `IllegalStateException` before resuming, and otherwise resumes it.
 The web character import in `ApiRoutes` calls `characterRefusalReason` and returns
 the reason as the error. `RulesRevisionLoadTest` covers the character and
-session match and refusals. Next core step is the rest of P2.4: generation
-receipt and legacy evidence migration.
+session match and refusals.
+
+Contract 1.6 starts the rest of P2.4 with the generation receipt.
+`AttributeGenerationSession.receipt()` issues a `GenerationReceipt` for a
+finalised session only, and an open or invalid session refuses with a reason.
+The receipt records the Game revision, generation type, rolled sets, kept set,
+final Attribute values, point counters, revision, and ledger. `GenerationReceipt`
+writes as text and reads back, so the evidence outlives the session.
+`GenerationReceiptTest` covers both generation types, the text round trip, and
+both refusals. Next core step is the remaining P2.4 item: legacy evidence
+migration.
 
 Contract 1.3 adds TODO P2.3: `Contribution` with `ContributionKind` provenance,
 `ContributionLedger` with monotonic revision and transitive retraction,

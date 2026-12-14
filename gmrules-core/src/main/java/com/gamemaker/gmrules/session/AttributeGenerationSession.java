@@ -23,6 +23,7 @@ import com.gamemaker.gmrules.contract.DecisionOutcome;
 import com.gamemaker.gmrules.contract.DecisionRejection;
 import com.gamemaker.gmrules.contract.DecisionRequest;
 import com.gamemaker.gmrules.contract.FinalisationReport;
+import com.gamemaker.gmrules.contract.GenerationReceipt;
 import com.gamemaker.gmrules.contract.LifecycleState;
 import com.gamemaker.gmrules.contract.RollTape;
 import com.gamemaker.gmrules.contract.SessionDocument;
@@ -208,6 +209,37 @@ public final class AttributeGenerationSession {
             revision,
             ledger,
             events
+        );
+    }
+
+    /**
+     * Issues the generation receipt for a finalised session.
+     *
+     * <p>The receipt records the Game, the generation type, the rolled sets, the
+     * kept set, the final Attribute values, the point counters, the revision,
+     * and the contribution ledger.</p>
+     *
+     * @throws IllegalStateException when the session is not finalised
+     */
+    public GenerationReceipt receipt() {
+        if (state != LifecycleState.FINALISED) {
+            throw new IllegalStateException(
+                "Only a finalised session can issue a receipt; this session is "
+                    + state + "."
+            );
+        }
+        return new GenerationReceipt(
+            GenerationReceipt.FORMAT_VERSION,
+            com.gamemaker.gmrules.contract.ContractVersion.CURRENT,
+            game.rulesRevision(),
+            generationType(),
+            sets,
+            chosenSet.isPresent() ? chosenSet.getAsInt() : -1,
+            assigned,
+            pointsSpent,
+            pointsRemaining,
+            revision,
+            ledger
         );
     }
 

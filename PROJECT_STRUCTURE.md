@@ -478,6 +478,7 @@ contract/
 |-- DecisionRequest.java
 |-- FinalisationReport.java
 |-- GameContract.java
+|-- GenerationReceipt.java
 |-- LifecycleState.java
 |-- RollTape.java
 |-- RulesRevision.java
@@ -495,7 +496,11 @@ stale revision, an unknown or unavailable option, a duplicate selection, or a
 wrong count. `DecisionOutcome` reports the new revision and the decisions that
 remain open. `ContractEventLog` records typed events in order.
 `FinalisationReport` answers a finalise request; only core decides that a result
-is complete and legal.
+is complete and legal. `GenerationReceipt` is core-issued evidence of one
+finalised Attribute generation: the Game revision, the generation type, the
+rolled sets, the kept set, the final values, the point counters, the revision,
+and the ledger. It writes as text and reads back, so the evidence survives
+without the session.
 
 `ContributionLedger` keeps values with provenance, a monotonic revision, and
 retraction that removes dependents in one step. A repeated identical write is a
