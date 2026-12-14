@@ -28,7 +28,7 @@ import java.util.Set;
 /**
  * Represents general equipment and gear in any RPG system.
  * Covers tools, adventuring gear, consumables, containers, and other non-combat items
- * from D&D, Pathfinder, GURPS, World of Darkness, FATE, and other systems.
+ * from a wide range of tabletop systems.
  */
 public class Equipment extends GameElement implements Serializable {
 

@@ -345,7 +345,7 @@ public class LevelingMethod extends GameElement {
      * Initialize default values
      */
     private void initializeDefaults() {
-        // Standard D&D 5e XP table
+        // Standard experience-point thresholds
         xpTable.put(1, 0);
         xpTable.put(2, 300);
         xpTable.put(3, 900);

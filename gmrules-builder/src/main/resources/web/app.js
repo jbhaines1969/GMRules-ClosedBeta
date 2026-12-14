@@ -113,7 +113,7 @@ const steps = [
     labelKey: "attrtypes.title",
     fallback: "Attribute Categories",
     tutorialKey: "attrtypes.intro",
-    tutorialFallback: "Attribute categories are optional groups, not the attributes themselves. For example, Vampire: The Masquerade groups attributes into Physical, Social, and Mental, while many versions of D&D skip categories entirely.",
+    tutorialFallback: "Attribute categories are optional groups, not the attributes themselves. For example, a game can group attributes into Physical, Social, and Mental, while another game uses no categories at all.",
   },
   {
     id: "attributes",

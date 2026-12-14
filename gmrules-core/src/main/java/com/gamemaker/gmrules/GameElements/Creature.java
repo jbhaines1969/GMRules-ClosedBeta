@@ -23,7 +23,7 @@ import java.util.Map;
  * Represents a creature (monster, animal, construct) in any RPG system.
  * Extends Species with combat statistics, behavioral patterns, and encounter mechanics.
  * For intelligent races that can be PCs/NPCs, use Race class instead.
- * Covers creatures from D&D, Pathfinder, GURPS, and other RPG systems.
+ * Covers creatures from a wide range of tabletop systems.
  */
 public class Creature extends Species implements Serializable {
 
@@ -31,7 +31,7 @@ public class Creature extends Species implements Serializable {
     private static final long serialVersionUID = 1L;
 
     // Combat Statistics
-    private double challengeRating = 0.0;            // Challenge Rating (D&D) or equivalent
+    private double challengeRating = 0.0;            // optional threat rating used by some systems
     private int experienceValue = 0;                 // XP awarded for defeating
     private String hitDice = "";                     // Hit dice formula (e.g., "4d8+12")
     private int hitPoints = 0;                       // Average hit points

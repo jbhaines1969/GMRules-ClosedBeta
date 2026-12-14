@@ -1,0 +1,57 @@
+Third-Party Notices
+===================
+
+This file is the single place in this repository for third-party attribution.
+Code, documents, identifiers, and generated names use neutral terms, and this
+file holds the notices that the licences require.
+
+Open RPG Creative License (ORC)
+-------------------------------
+
+Licensed material:
+  The level-one character options, and the records those options directly
+  require, taken from rulebooks published under the ORC License. Each imported
+  record carries its own source title and attribution.
+
+Licensor:
+  Paizo Inc.
+
+Upstream attribution:
+  Pathfinder Player Core (c) 2023 Paizo Inc.
+  Pathfinder Player Core 2 (c) 2024 Paizo Inc.
+  Additional included source titles are retained on their individual catalog
+  elements.
+
+Source form:
+  ORC-designated JSON records supplied locally by the operator. The source
+  checkout is not part of this repository and is never committed.
+
+Modifications:
+  - Kept only records explicitly marked ORC and part of the level-one subset.
+  - Excluded every record marked OGL, and every record with a missing or
+    unknown licence.
+  - Replaced source identifiers with new GMRules identities.
+  - Resolved references so they point at those new identities.
+  - Recorded source rule elements by type for diagnostics only.
+
+Licence:
+  ORC License, www.azoralaw.com/orclicense. All warranties are disclaimed as
+  set forth in that licence.
+
+Trademarks:
+  The ORC License grants no trademark or logo rights. Pathfinder, Paizo, and all
+  related marks belong to their owners. This project is not affiliated with,
+  sponsored by, or endorsed by them.
+
+Where the notice also appears
+-----------------------------
+
+Converted Games carry the same attribution in their own licence notice, so the
+notice travels with the data. The converter sets that notice in
+gmrules-json-converter/src/main/java/com/gamemaker/gmrules/converter/OrcLevelOneConverter.java.
+
+Not included
+------------
+
+No OGL-licensed record and no record with a missing or unknown licence is
+imported. No rules prose is copied into source code.

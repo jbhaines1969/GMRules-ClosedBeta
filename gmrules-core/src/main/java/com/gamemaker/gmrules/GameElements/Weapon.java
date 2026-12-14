@@ -29,7 +29,7 @@ import java.util.Set;
 /**
  * Represents a weapon in any RPG system.
  * Covers damage systems, weapon properties, proficiency requirements, and special abilities
- * from D&D, Pathfinder, GURPS, World of Darkness, FATE, Savage Worlds, and other systems.
+ * from a wide range of tabletop systems.
  */
 public class Weapon extends GameElement implements Serializable {
 

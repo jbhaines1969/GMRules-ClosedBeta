@@ -25,7 +25,7 @@ import java.util.Set;
 /**
  * Represents a spell in any RPG magic system.
  * Covers casting mechanics, components, schools, metamagic, and effects
- * from D&D, Pathfinder, GURPS, World of Darkness, FATE, and other systems.
+ * from a wide range of tabletop systems.
  */
 public class Spell extends GameElement implements Serializable {
 

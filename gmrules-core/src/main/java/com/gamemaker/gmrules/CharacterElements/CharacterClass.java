@@ -26,7 +26,7 @@ import java.util.Set;
 /**
  * Represents a character class in any RPG system.
  * Covers progression systems, features, multiclassing, archetypes, and spell lists
- * from D&D, Pathfinder, GURPS, World of Darkness, FATE, and other systems.
+ * from a wide range of tabletop systems.
  */
 public class CharacterClass extends GameElement implements Serializable {
 
@@ -102,7 +102,7 @@ public class CharacterClass extends GameElement implements Serializable {
     private Map<Integer, Integer> bonusFeats = new LinkedHashMap<>();     // Level -> number of bonus feats
 
     // System-Specific Properties
-    private String systemType = "";                 // D&D, Pathfinder, GURPS, etc.
+    private String systemType = "";                 // optional source label
     private Map<String, Object> systemProperties = new LinkedHashMap<>(); // System-specific data
     private ArrayHandler arrayHandler = new ArrayHandler();
 

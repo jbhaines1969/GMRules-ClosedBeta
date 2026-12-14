@@ -334,7 +334,7 @@ public class HPMethod extends GameElement {
     }
 
     private void initializeDefaults() {
-        // Default hit dice by class (D&D 5e style)
+        // Default hit dice by class
         classToDieType.put("Barbarian", "d12");
         classToDieType.put("Fighter", "d10");
         classToDieType.put("Paladin", "d10");
@@ -378,7 +378,7 @@ public class HPMethod extends GameElement {
         hpModifierTypes.add("item");
         hpModifierTypes.add("temporary");
 
-        // Default size modifiers (Pathfinder style)
+        // Default size modifiers
         sizeHPModifiers.put("Fine", -4);
         sizeHPModifiers.put("Diminutive", -3);
         sizeHPModifiers.put("Tiny", -2);

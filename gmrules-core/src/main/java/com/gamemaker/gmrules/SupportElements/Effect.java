@@ -30,7 +30,7 @@ import java.util.Set;
  * Example: Effect "Poisoned" tracks "Bob is poisoned by Giant Spider, 3 rounds remaining, 1d4 damage/round".
  *
  * Supports tracking active status effects, buffs, debuffs, and conditions
- * from D&D, Pathfinder, GURPS, World of Darkness, FATE, and other systems.
+ * from a wide range of tabletop systems.
  */
 public class Effect extends GameElement implements Serializable {
 
@@ -132,7 +132,7 @@ public class Effect extends GameElement implements Serializable {
     private Map<String, String> customFields = new LinkedHashMap<>(); // User-defined instance fields
 
     // === SYSTEM PROPERTIES ===
-    private String systemType = "";                  // D&D, Pathfinder, GURPS, etc.
+    private String systemType = "";                  // optional source label
     private Map<String, Object> systemProperties = new LinkedHashMap<>(); // System-specific instance data
     private ArrayHandler arrayHandler = new ArrayHandler();
 

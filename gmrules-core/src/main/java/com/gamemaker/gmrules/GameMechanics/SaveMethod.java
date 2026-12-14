@@ -140,7 +140,7 @@ public class SaveMethod extends GameElement {
     }
 
     private void initializeDefaults() {
-        // Default D&D-style saves
+        // Default saving-throw groups
         ArrayList<String> saveTypes = getArray("saveTypes");
         saveTypes.add("Fortitude");
         saveTypes.add("Reflex");
@@ -151,7 +151,7 @@ public class SaveMethod extends GameElement {
         saveToAttributeMap.put("Reflex", "Dexterity");
         saveToAttributeMap.put("Will", "Wisdom");
 
-        // Default progression types (D&D 3.5 style)
+        // Default progression types
         classProgressionType.put("Fortitude", "good");
         classProgressionType.put("Reflex", "poor");
         classProgressionType.put("Will", "poor");

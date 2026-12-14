@@ -24,7 +24,7 @@ import java.util.Set;
 /**
  * Represents a deity in any RPG pantheon system.
  * Covers divine hierarchies, portfolios, worship mechanics, and divine intervention
- * from D&D, Pathfinder, GURPS, World of Darkness, and other mythological systems.
+ * from a wide range of mythological and tabletop sources.
  */
 public class Deity extends GameElement implements Serializable {
 
@@ -86,7 +86,7 @@ public class Deity extends GameElement implements Serializable {
     private String eschatology = "";                 // End times beliefs
 
     // System-Specific Properties
-    private String systemType = "";                  // D&D, Pathfinder, etc.
+    private String systemType = "";                  // optional source label
     private Map<String, Object> systemProperties = new LinkedHashMap<>(); // System-specific data
     private ArrayHandler arrayHandler = new ArrayHandler();
 

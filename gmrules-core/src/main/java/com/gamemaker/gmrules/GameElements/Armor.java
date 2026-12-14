@@ -23,7 +23,7 @@ import java.util.Set;
 /**
  * Represents armor in any RPG system.
  * Covers AC systems, damage reduction, mobility restrictions, and magical properties
- * from D&D, Pathfinder, GURPS, World of Darkness, FATE, Savage Worlds, and other systems.
+ * from a wide range of tabletop systems.
  */
 public class Armor extends GameElement implements Serializable {
 
@@ -119,7 +119,7 @@ public class Armor extends GameElement implements Serializable {
     private boolean stacksWithOtherArmor = false;    // Can layer with other armor
 
     // System-Specific Properties
-    private String systemType = "";                  // D&D, Pathfinder, GURPS, etc.
+    private String systemType = "";                  // optional source label
     private Map<String, Object> systemProperties = new LinkedHashMap<>(); // System-specific data
     private ArrayHandler arrayHandler = new ArrayHandler();
 

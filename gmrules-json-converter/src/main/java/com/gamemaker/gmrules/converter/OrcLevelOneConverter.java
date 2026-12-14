@@ -43,8 +43,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
-/** Translates the explicit ORC subset of Foundry PF2e into a provisional level-one Game. */
-public final class FoundryPf2eLevelOneConverter {
+/** Translates the explicit ORC subset of the source packs into a provisional level-one Game. */
+public final class OrcLevelOneConverter {
     private static final List<Map.Entry<String, String>> ATTRIBUTE_SOURCE_NAMES = List.of(
         Map.entry("str", "Strength"),
         Map.entry("dex", "Dexterity"),
@@ -75,9 +75,9 @@ public final class FoundryPf2eLevelOneConverter {
 
     private final ObjectMapper mapper = new ObjectMapper();
 
-    public FoundryConversionReport convert(Path packsRoot) throws IOException {
+    public ConversionReport convert(Path packsRoot) throws IOException {
         Path root = Objects.requireNonNull(packsRoot, "packsRoot").toAbsolutePath().normalize();
-        if (!Files.isDirectory(root)) throw new IOException("Foundry pack root does not exist: " + root);
+        if (!Files.isDirectory(root)) throw new IOException("Source pack root does not exist: " + root);
 
         LinkedHashMap<String, SourceRecord> records = loadRecords(root);
         LinkedHashSet<String> selected = selectSeeds(records);
@@ -107,15 +107,15 @@ public final class FoundryPf2eLevelOneConverter {
             "Catalog includes level-one character options and direct ORC dependencies only. Full legality and combat readiness are not implemented."
         ));
         diagnostics.add(new GameDiagnostic(
-            "UNSUPPORTED_FOUNDRY_RULES", GameDiagnostic.Severity.WARNING,
-            "Foundry rule elements are recorded by type for diagnostics but are not executed or exposed as a consumer rules language."
+            "UNSUPPORTED_SOURCE_RULES", GameDiagnostic.Severity.WARNING,
+            "Source rule elements are recorded by type for diagnostics but are not executed or exposed as a consumer rules language."
         ));
         diagnostics.add(new GameDiagnostic(
             "UNSUPPORTED_ATTRIBUTE_GENERATION", GameDiagnostic.Severity.WARNING,
-            "PF2e staged Attribute choices and contributions require the future core generation-session contract; this provisional Game does not advertise dice, array, or point-buy generation."
+            "Source staged Attribute choices and contributions require the future core generation-session contract; this provisional Game does not advertise dice, array, or point-buy generation."
         ));
         game.setCatalogDiagnostics(diagnostics);
-        return new FoundryConversionReport(game, counts, excludedOgl, excludedUnknown);
+        return new ConversionReport(game, counts, excludedOgl, excludedUnknown);
     }
 
     private LinkedHashMap<String, SourceRecord> loadRecords(Path root) throws IOException {
@@ -183,8 +183,8 @@ public final class FoundryPf2eLevelOneConverter {
     }
 
     private Game createGame() {
-        Game game = new Game("Pathfinder 2e Remaster - Level 1 Provisional", "1-provisional", "GMRules JSON Converter");
-        game.setDescription("ORC-only provisional catalog for human-guided level-one Pathfinder character creation. Not proof of complete rules legality or combat readiness.");
+        Game game = new Game("ORC Level 1 Provisional", "1-provisional", "GMRules JSON Converter");
+        game.setDescription("ORC-only provisional catalog for human-guided level-one character creation. Not proof of complete rules legality or combat readiness.");
         game.setGameType("Fantasy");
         game.setSystemName("races", "Ancestries");
         game.setSystemName("heritages", "Heritages");
@@ -238,7 +238,7 @@ public final class FoundryPf2eLevelOneConverter {
                 diagnostics.add(new GameDiagnostic(
                     "ATTRIBUTE_ALIAS_TARGET_MISSING",
                     GameDiagnostic.Severity.ERROR,
-                    "The PF2e ability abbreviation could not be linked to its core Attribute definition.",
+                    "The source ability abbreviation could not be linked to its core Attribute definition.",
                     "attributes",
                     sourceSlug
                 ));

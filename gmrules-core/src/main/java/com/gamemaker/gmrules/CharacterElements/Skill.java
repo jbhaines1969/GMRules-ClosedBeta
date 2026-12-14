@@ -30,7 +30,7 @@ import java.util.Set;
 /**
  * Represents a character skill in any RPG system.
  * Covers proficiency systems, ability dependencies, specializations, and difficulty scales
- * from D&D, Pathfinder, GURPS, World of Darkness, FATE, and other systems.
+ * from a wide range of tabletop systems.
  */
 public class Skill extends GameElement implements Serializable {
 

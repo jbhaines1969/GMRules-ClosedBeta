@@ -25,7 +25,7 @@ import java.util.Set;
 /**
  * Represents natural weapons in any RPG system.
  * Covers creature attacks, body weapons, and innate combat abilities
- * from D&D, Pathfinder, GURPS, World of Darkness, and other systems.
+ * from a wide range of tabletop systems.
  */
 public class NaturalWeapon extends GameElement implements Serializable {
 
