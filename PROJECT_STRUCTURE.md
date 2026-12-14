@@ -40,6 +40,7 @@ GMRules-ClosedBeta/
 |-- games/
 |-- generate-combat-poc-rulesets.ps1
 |-- spreadsheet-schema/
+|-- tools/
 |-- makebackup.sh
 |-- pom.xml
 |-- restore.sh
@@ -179,6 +180,33 @@ PROJECT_STRUCTURE.md
 docs/                  # Operational runbooks for deploy and server-side configuration.
 spreadsheet-schema/    # One header-only CSV per spreadsheet-relevant GameElement object for automation sheet scaffolding.
 ```
+
+## Web JavaScript Scope Check
+
+```text
+tools/web-js-scope-check/
+`-- check-web-scope.js
+```
+
+Tracked Node script that parses each web `.js` file with Acorn and reports names
+that are read but declared in no enclosing scope. This is the check for the fault
+class that broke the Character Generator Point Buy screen: a value declared in one
+screen function and read from another throws only at run time. Run it from the repo
+root:
+
+```shell
+node tools/web-js-scope-check/check-web-scope.js
+```
+
+With no arguments it checks every `.js` and `.html` file under
+`gmrules-builder/src/main/resources/web/`. Inline `<script>` blocks in HTML are
+parsed with their line numbers mapped back to the HTML file; external
+`<script src=...>` tags and non-JavaScript blocks such as `application/json`
+templates are skipped. A path argument checks one file. Acorn installs into
+ignored `target/js-scope-tools/` on first use, so no `node_modules` is tracked.
+Exit code 1 means findings, 0 means clean, and 2 means the checker could not run.
+It does not catch use before a `let`/`const` line or typos that match a real
+browser global.
 
 ## Spreadsheet Schema
 

@@ -9408,78 +9408,6 @@ async function renderCharGenAttributes() {
     const data = await api("GET", `/api/drafts/${state.draftId}/chargen/attribute-generation`);
     const attributes = Array.isArray(data.attributes) ? data.attributes : [];
     const method = data || {};
-    const usesCategoryBudgets = Boolean(method.assignByCategory);
-    const playerAssignsCategories = usesCategoryBudgets
-      && String(method.categoryAssignmentMode || "").toLowerCase() === "player";
-    const attributeCategories = Array.isArray(method.attributeCategories)
-      ? method.attributeCategories
-      : [];
-    const categoryPointRules = Array.isArray(method.categoryPointRules)
-      ? method.categoryPointRules
-      : [];
-    const categoryPointSlots = Array.isArray(method.categoryPointSlots)
-      ? method.categoryPointSlots
-      : [];
-    const categoryNames = {};
-    attributeCategories.forEach((category) => {
-      const key = String(category.key || "").trim().toLowerCase();
-      if (key) {
-        categoryNames[key] = category.displayName || category.name || key;
-      }
-    });
-    categoryPointRules.forEach((rule) => {
-      const key = String(rule.attributeCategoryKey || "").trim().toLowerCase();
-      if (key && !categoryNames[key]) {
-        categoryNames[key] = rule.attributeCategoryName || key;
-      }
-    });
-    const validCategoryKeys = new Set(Object.keys(categoryNames));
-    const validSlotIds = new Set(categoryPointSlots.map((slot) => String(slot.id || "").trim()));
-    const savedCategoryAssignments = normalizeCharGenCategoryPointSlotAssignments(
-      state.chargenCategoryPointSlotAssignments
-    );
-    state.chargenCategoryPointSlotAssignments = {};
-    Object.keys(savedCategoryAssignments).forEach((slotId) => {
-      const categoryKey = savedCategoryAssignments[slotId];
-      if (validSlotIds.has(slotId) && validCategoryKeys.has(categoryKey)) {
-        state.chargenCategoryPointSlotAssignments[slotId] = categoryKey;
-      }
-    });
-
-    const categoryAssignmentMarkup = playerAssignsCategories
-      ? `
-        <div class="field">
-          <label>${t("attrgen.point.category_assignment", "Assign Point Pools")}</label>
-          <p class="field-hint">${t(
-            "attrgen.point.category_assignment_help",
-            "Assign each named point pool to a different Attribute Category."
-          )}</p>
-          <div class="list" id="chargenCategoryPointAssignments">
-            ${categoryPointSlots.map((slot, index) => {
-              const slotId = String(slot.id || "").trim();
-              const selectedKey = state.chargenCategoryPointSlotAssignments[slotId] || "";
-              const options = attributeCategories.map((category) => {
-                const categoryKey = String(category.key || "").trim().toLowerCase();
-                const categoryLabel = category.displayName || category.name || categoryKey;
-                return `<option value="${escapeHtml(categoryKey)}"${selectedKey === categoryKey ? " selected" : ""}>${escapeHtml(categoryLabel)}</option>`;
-              }).join("");
-              return `
-                <div class="list-item row split">
-                  <div class="stack">
-                    <strong>${escapeHtml(slot.name || `Point Pool ${index + 1}`)}</strong>
-                    <span class="badge">${Number(slot.availablePoints || 0)} ${t("attrgen.point.points", "points")}</span>
-                  </div>
-                  <select data-category-point-slot="${escapeHtml(slotId)}">
-                    <option value="">${t("attrgen.point.category_select", "Choose category")}</option>
-                    ${options}
-                  </select>
-                </div>
-              `;
-            }).join("")}
-          </div>
-        </div>
-      `
-      : "";
     const generationChoices = getCharGenGenerationChoices(method);
     const previousChoice = normalizeCharGenGenerationChoice(state.chargenAttributeGenerationChoice);
     if (generationChoices.length === 1) {
@@ -10251,6 +10179,94 @@ async function renderCharGenAttributeAssignment() {
   }
 }
 
+function buildCharGenCategoryPointContext(method) {
+  const source = method || {};
+  const usesCategoryBudgets = Boolean(source.assignByCategory);
+  const playerAssignsCategories = usesCategoryBudgets
+    && String(source.categoryAssignmentMode || "").toLowerCase() === "player";
+  const attributeCategories = Array.isArray(source.attributeCategories)
+    ? source.attributeCategories
+    : [];
+  const categoryPointRules = Array.isArray(source.categoryPointRules)
+    ? source.categoryPointRules
+    : [];
+  const categoryPointSlots = Array.isArray(source.categoryPointSlots)
+    ? source.categoryPointSlots
+    : [];
+  const categoryNames = {};
+  attributeCategories.forEach((category) => {
+    const key = String(category.key || "").trim().toLowerCase();
+    if (key) {
+      categoryNames[key] = category.displayName || category.name || key;
+    }
+  });
+  categoryPointRules.forEach((rule) => {
+    const key = String(rule.attributeCategoryKey || "").trim().toLowerCase();
+    if (key && !categoryNames[key]) {
+      categoryNames[key] = rule.attributeCategoryName || key;
+    }
+  });
+  const validCategoryKeys = new Set(Object.keys(categoryNames));
+  const validSlotIds = new Set(categoryPointSlots.map((slot) => String(slot.id || "").trim()));
+  const savedCategoryAssignments = normalizeCharGenCategoryPointSlotAssignments(
+    state.chargenCategoryPointSlotAssignments
+  );
+  const categoryPointSlotAssignments = {};
+  Object.keys(savedCategoryAssignments).forEach((slotId) => {
+    const categoryKey = savedCategoryAssignments[slotId];
+    if (validSlotIds.has(slotId) && validCategoryKeys.has(categoryKey)) {
+      categoryPointSlotAssignments[slotId] = categoryKey;
+    }
+  });
+  state.chargenCategoryPointSlotAssignments = categoryPointSlotAssignments;
+
+  const categoryAssignmentMarkup = playerAssignsCategories
+    ? `
+        <div class="field">
+          <label>${t("attrgen.point.category_assignment", "Assign Point Pools")}</label>
+          <p class="field-hint">${t(
+            "attrgen.point.category_assignment_help",
+            "Assign each named point pool to a different Attribute Category."
+          )}</p>
+          <div class="list" id="chargenCategoryPointAssignments">
+            ${categoryPointSlots.map((slot, index) => {
+              const slotId = String(slot.id || "").trim();
+              const selectedKey = categoryPointSlotAssignments[slotId] || "";
+              const options = attributeCategories.map((category) => {
+                const categoryKey = String(category.key || "").trim().toLowerCase();
+                const categoryLabel = category.displayName || category.name || categoryKey;
+                return `<option value="${escapeHtml(categoryKey)}"${selectedKey === categoryKey ? " selected" : ""}>${escapeHtml(categoryLabel)}</option>`;
+              }).join("");
+              return `
+                <div class="list-item row split">
+                  <div class="stack">
+                    <strong>${escapeHtml(slot.name || `Point Pool ${index + 1}`)}</strong>
+                    <span class="badge">${Number(slot.availablePoints || 0)} ${t("attrgen.point.points", "points")}</span>
+                  </div>
+                  <select data-category-point-slot="${escapeHtml(slotId)}">
+                    <option value="">${t("attrgen.point.category_select", "Choose category")}</option>
+                    ${options}
+                  </select>
+                </div>
+              `;
+            }).join("")}
+          </div>
+        </div>
+      `
+    : "";
+
+  return {
+    usesCategoryBudgets,
+    playerAssignsCategories,
+    attributeCategories,
+    categoryPointRules,
+    categoryPointSlots,
+    categoryNames,
+    validCategoryKeys,
+    categoryAssignmentMarkup
+  };
+}
+
 async function renderCharGenPointsBuy() {
   if (!state.draftId) {
     renderCharGenUpload();
@@ -10263,6 +10279,16 @@ async function renderCharGenPointsBuy() {
     const data = await api("GET", `/api/drafts/${state.draftId}/chargen/attribute-generation`);
     const attributes = Array.isArray(data.attributes) ? data.attributes : [];
     const method = data || {};
+    const {
+      usesCategoryBudgets,
+      playerAssignsCategories,
+      attributeCategories,
+      categoryPointRules,
+      categoryPointSlots,
+      categoryNames,
+      validCategoryKeys,
+      categoryAssignmentMarkup
+    } = buildCharGenCategoryPointContext(method);
 
     const choosingBetweenResults = Boolean(getCharGenChooseStep(method));
     const pointStepIndex = getCharGenGenerationStepIndex(method, "point_buy");

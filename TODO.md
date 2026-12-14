@@ -246,10 +246,10 @@ is verified.
 
 ### Known Consumer Corrections Before Reuse
 
-- [ ] Repair the current web Point Buy screen's category-budget scope error:
-  category setup values are declared in `renderCharGenAttributes()` but referenced
-  from the separate `renderCharGenPointsBuy()` function. Then re-run shared,
-  creator-fixed, and player-assigned Point Buy smoke tests.
+- [ ] Re-run shared, creator-fixed, and player-assigned Point Buy smoke tests in
+  the launcher. The category-budget scope error is fixed: the Point Buy screen uses the
+  shared `buildCharGenCategoryPointContext(method)` helper, checked with
+  `node --check` and a helper harness on 2026-12-14. John's visual smoke remains.
 - [ ] Re-audit the entire web Character Generator before treating any stage as a
   reference implementation. Existing accepted UX may be reused, but its formulas
   and stage structure are not architectural constraints.
@@ -359,9 +359,8 @@ is verified.
 - [ ] Post-PoC cleanup: remove the legacy `baseAttributeValue` field and its API/Character Generator fallback while keeping older `.gmrf` files loadable.
 - [ ] Post-PoC polish: rename the second-step Spend application mode to clearer player- and creator-facing wording.
 - [ ] Post-PoC expansion: add Rules Builder creation/editing for progressively priced Point Buy score-cost tables and enforce their completeness where used.
-- [ ] Replace the stale category-budget expansion task with the consumer correction
-  tracked under the current milestone: core execution and persistence exist; the
-  web Point Buy scope bug and complete launcher smoke remain open.
+- [ ] Re-audit the Point Buy consumer end to end: core execution and persistence
+  exist and the scope bug is fixed, but complete launcher smoke remains open.
 - [ ] Consider hiding character Race, Class, and Spell screens entirely when the ruleset has no entries, instead of showing an informational screen.
 - [ ] As part of the combat-ready core character contract, keep resolved Defense,
   armor replacement values, armor/shield modifiers, and other mitigation inputs
@@ -382,7 +381,9 @@ is verified.
 - [ ] Later HP cleanup: remove or rename misleading fixed-hit/static-track concepts in `HPMethod`, and consider a cleaner explicit gear-based HP model after help copy documents the current fixed-HP/modifier recipe.
 - [ ] Later ruleset modeling cleanup: add explicit armor/resistance/vulnerability rules that modify incoming damage by damage type.
 - [ ] Decide whether PoC account/draft caps should stay hardcoded or move to configuration.
-- [ ] Add CI for `mvn test` at minimum.
+- [ ] Add CI for `mvn test` at minimum, and run
+  `node tools/web-js-scope-check/check-web-scope.js` there so web JavaScript keeps
+  its undeclared-name check without a local run.
 
 ## Later Product Work
 

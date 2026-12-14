@@ -78,6 +78,13 @@ Notes:
 - `deploy.sh` currently runs `mvn -q -DskipTests clean install` for the hosted
   Maven `exec:java` service flow; the shaded jar remains available for a future
   package-based deployment.
+- Web JavaScript has no bundler and no lint step. After changing `app.js`, any
+  other web `.js` file, or an inline `<script>` block in a web `.html` file, run
+  `node tools/web-js-scope-check/check-web-scope.js`.
+  It reports names that are read but declared in no enclosing scope, which is the
+  fault class that broke the Character Generator Point Buy screen. It installs
+  Acorn into ignored `target/js-scope-tools/` on first use and exits non-zero on
+  findings. Skip it only where Node is unavailable, and say so in the handoff.
 
 ## Web Runtime
 

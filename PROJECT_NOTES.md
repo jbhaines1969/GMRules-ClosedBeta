@@ -231,11 +231,13 @@ before continuing the broader Class boundary audit.
 
 Existing Character Generator applications are provisional consumers. They may
 be substantially rebuilt if that is safer than extracting their calculations.
-The current web Point Buy implementation also has a concrete JavaScript scope
-fault: category setup values are declared in `renderCharGenAttributes()` but used
-from the separate `renderCharGenPointsBuy()` function. Core category-budget
-execution and character persistence exist; the current web consumer is not yet a
-verified presentation of them.
+The web Point Buy JavaScript scope fault is fixed (2026-12-14). Category setup
+values and assignment markup now come from one shared
+`buildCharGenCategoryPointContext(method)` helper used by
+`renderCharGenPointsBuy()`, which also prunes stale saved slot assignments. The
+Attributes screen never used category values, so it declares none. Core category-budget execution and character
+persistence exist; the current web consumer still needs John's launcher smoke
+before it counts as a verified presentation of them.
 
 Spreadsheet automation schema scaffolding is complete under `spreadsheet-schema/`. The package contains one header-only CSV per concrete spreadsheet-relevant `GameElement`. Headers use canonical model field names; inherited fields are repeated so each CSV is self-contained; list/map relationships remain collection-valued columns in the owning CSV; and all stored fields on included objects stay represented even when mechanics consume them or they resemble instance state. Abstract bases, resolution-mechanic objects, external builder workflow bookkeeping, and internal registry/helper fields are excluded. `Attribute.csv` includes `modifierMap` and `scoreBonuses`; corrected `Game.csv` includes stored Attribute-modifier/default-bound data, custom dice ranges, Attribute Generation configuration/options, and logical dice/weight-unit collections.
 
@@ -416,9 +418,10 @@ Character generation:
 - Hybrid Point Buy shared-budget accounting now excludes first-step Standard Array/Dice scores from the new budget. Add prices only the purchased increase, Spend prices only the point-cost change from the persisted first-step baseline, and standalone/Choose Point Buy continues to price a complete result. Persisted step results restore the hybrid baseline after character-draft resume.
 - John launcher-smoked and accepted the pre-contract-refactor shared-budget
   Attribute Generation and hybrid Point Buy behavior on 2026-08-05. The current
-  core now executes shared and category-budget Point Buy, but the web Point Buy
-  screen has a category-variable scope fault and the entire consumer must be
-  re-audited before it is evidence for the contract-driven PoC. Unusual recipe
+  core now executes shared and category-budget Point Buy, and the web Point Buy
+  screen renders through the shared category helper after the 2026-12-14 scope
+  fix, but the entire consumer must still be re-audited before it is evidence for
+  the contract-driven PoC. Unusual recipe
   combinations, progressive score-cost-table authoring, `baseAttributeValue`
   removal, and Spend terminology refinement remain separate follow-up work unless
   one of the selected three combat systems requires them.

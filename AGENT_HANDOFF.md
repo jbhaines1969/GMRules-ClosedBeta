@@ -349,13 +349,17 @@ core-described choices before assignment. Old fixed-substitution rules migrate t
 
 The web backend routes roll, generic adjustment, legacy substitution, and resolve
 requests through that gate.
-The current web Point Buy consumer is nevertheless broken: category setup values
-such as `usesCategoryBudgets`, `categoryPointSlots`, and
-`categoryAssignmentMarkup` are declared inside `renderCharGenAttributes()` but
-referenced from the separate `renderCharGenPointsBuy()` function. Maven does not
-detect this JavaScript scope error, and direct JavaScript syntax verification is
-unavailable because Node/Deno/Bun are absent. Repair and re-smoke this only as
-part of the consumer audit; do not mistake consumer repair for core completion.
+The web Point Buy scope fault is fixed (2026-12-14). Category setup values such as
+`usesCategoryBudgets`, `categoryPointSlots`, and `categoryAssignmentMarkup` were
+declared inside `renderCharGenAttributes()` but used by the separate
+`renderCharGenPointsBuy()` function. The Point Buy screen now reads one shared `buildCharGenCategoryPointContext(method)`
+helper, which derives the category context and the assignment markup and prunes
+stale saved slot assignments. The Attributes screen never used those values, so
+it holds no copy. This
+workspace's Node checked the file (`node --check`) and ran a helper harness; the
+earlier Windows sandbox had no Node. Launcher smoke of shared, creator-fixed, and
+player-assigned Point Buy is still John's to run, and consumer repair is not core
+completion.
 
 Ignored `AttributeGenerationGameLocalTest` and `RollAdjustmentLocalTest` cover the current generation gate,
 including creator-fixed and player-assigned category pools. Builder local tests
@@ -492,7 +496,7 @@ Browser/server lightweight character drafts persist the chosen ordered roll set 
 
 Choose recipes additionally persist both completed score maps as `attributeStepResult.<step-index>.<attribute-id>=<score>` and the player's final selection as `attributeResultChoice=<step-index>`. The comparison screen copies only the chosen map into final `attributeScores`. `Game.AttributeGenerationOption` migrates a legacy later-step `set` to `choose`, removes Standard Array from later positions during legacy normalization, and the API rejects new invalid later-step Standard Array or set requests. The ignored migration test covers both rules.
 
-The current Character Generator Point Buy screen is not ready for acceptance. It calls the core resolution route, but the category setup block was placed in `renderCharGenAttributes()` while `renderCharGenPointsBuy()` references those function-local values. Repair that scope fault, then verify shared/category modes, generation-option recipes, local/server autosave, Back behavior, Continue, and character-file round trips.
+The Character Generator Point Buy screen no longer throws a scope error. Its category setup values and assignment markup now come from the shared `buildCharGenCategoryPointContext(method)` helper, which only this screen uses. Remaining acceptance work is John's launcher smoke of shared, creator-fixed, and player-assigned modes, plus generation-option recipes, local/server autosave, Back behavior, Continue, and character-file round trips; this workspace verified syntax and helper behavior only.
 
 Backgrounds are an independent one-time character-creation package, not an alias or replacement for Classes. Authenticated CRUD, Rules Builder authoring, Character Generator selection, draft persistence, and `.gmcf` snapshots are now implemented as described in the Background state below.
 
@@ -581,8 +585,9 @@ Relevant implementation:
 Browser-side `app.js` now carries this mapping through initial/reset state, draft
 payloads, text serialization/parsing, restored-state application, and Point Buy
 requests. The current function-scope fault prevents complete UI acceptance, but
-the persistence path exists. Keep old character drafts compatible: absence of
-these lines means an empty assignment map.
+the persistence path exists and Point Buy now renders and wires the assignment
+selects through the shared category helper. Keep old character drafts compatible:
+absence of these lines means an empty assignment map.
 
 ## Background Creation-Package State
 
