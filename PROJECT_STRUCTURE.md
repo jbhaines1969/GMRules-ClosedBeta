@@ -28,10 +28,11 @@ GMRules-ClosedBeta/
 |-- CharGenAudit.md
 |-- CharGenPlan.md
 |-- CoreSystemCoveragePlan.md
-|-- FoundryCharGenFolderPlan.md
+|-- OrcSourceFolderPlan.md
 |-- JSON_to_gmrf_OpenQuestions.md
+|-- NOTICE
 |-- OpenQuestions.md
-|-- PF2eCharGenMapping.md
+|-- OrcCharGenMapping.md
 |-- PROJECT_NOTES.md
 |-- PRODUCT_DESIGN_CONTEXT.md
 |-- PROJECT_STRUCTURE.md
@@ -60,16 +61,16 @@ It appears here only so future agents can identify the expected local sources.
 
 ```text
 games/
-|-- Pathfinder JSON/ # Standalone PF2e Remaster JSON set supplied for conversion analysis.
-|-- Pathfinder_Pf2ools/
+|-- orc-json/        # Standalone ORC JSON set supplied for conversion analysis.
+|-- orc-json-alt/
 |   `-- pf2ools-data-master/ # Complete PF2ools data checkout; incomplete catalogs plus indexes, bundles, scripts, and license files.
-`-- lorekit-0.1.0/   # Full LoreKit 0.1.0 reference repository, including generic Cruncher and PF2e/MM3e system packs.
+`-- reference-repo-0.1.0/ # Earlier importer reference repository, including a generic cruncher and ORC and second-system packs.
 ```
 
-The standalone Pathfinder JSON files are byte-for-byte identical to LoreKit's
-`systems/pf2e/src/cruncher_pf2e/data/` content. LoreKit is conversion evidence,
+The standalone ORC JSON files are byte-for-byte identical to the earlier importer's
+`systems/<system>/src/cruncher/data/` content. The importer is conversion evidence,
 not a runtime dependency or an architecture to copy. Its root/Cruncher software
-is Apache-2.0, its PF2e pack carries separate ORC notices, and its MM3e pack
+is Apache-2.0, its ORC pack carries separate ORC notices, and its second-system pack
 carries separate OGL 1.0a terms. The PF2ools checkout is a separate, incomplete
 data source: its current index has backgrounds and support records but no classes,
 ancestries, heritages, feats, spells, or equipment; preserve its per-source
@@ -98,15 +99,15 @@ pom.xml
 gmrules-json-converter/
 |-- pom.xml
 `-- src/main/java/com/gamemaker/gmrules/converter/
-    |-- FoundryConversionMain.java
-    |-- FoundryConversionReport.java
-    `-- FoundryPf2eLevelOneConverter.java
+    |-- OrcConversionMain.java
+    |-- ConversionReport.java
+    `-- OrcLevelOneConverter.java
 ```
 
-This permanent offline module converts the ignored local Foundry PF2e source into
+This permanent offline module converts the ignored local ORC source into
 an explicitly provisional level-one ORC-only `.gmrf` catalog under
 `target/generated-games/`. It fails closed on license metadata and records
-unsupported Foundry rule-element types as diagnostics rather than exposing a rules
+unsupported source rule-element types as diagnostics rather than exposing a rules
 DSL to consumers.
 
 ### Attack Resolution Consumer Audit
@@ -174,7 +175,7 @@ AGENTS.md           # Operating instructions for future agents.
 AGENT_HANDOFF.md    # Current handoff snapshot for recovery/continuation.
 CharGenAudit.md     # Durable Phase A inventory and audit evidence for the core-owned Character Generation migration.
 CharGenPlan.md      # Prompt-sized core-first plan for a fully contract-driven Character Generation boundary.
-PF2eCharGenMapping.md # Incremental PF2e source-field-to-core-member Character Generation crosswalk.
+OrcCharGenMapping.md # Incremental ORC source-field-to-core-member Character Generation crosswalk.
 JSON_to_gmrf_OpenQuestions.md # Questions to resolve before planning core refactors and JSON-to-.gmrf translation rules.
 OpenQuestions.md    # Nonbinding design questions and unsettled options under active consideration.
 PROJECT_STRUCTURE.md
@@ -311,7 +312,9 @@ gmrules-core/
     |-- CharacterElements/
     |-- GameElements/
     |-- GameMechanics/
-    `-- SupportElements/
+    |-- SupportElements/
+    |-- contract/
+    `-- session/
 ```
 
 ### Core Top Level
@@ -421,6 +424,75 @@ GameMechanics/
 |-- RollAdjustmentMethod.java
 `-- SaveMethod.java
 ```
+
+### Session
+
+```text
+session/
+`-- AttributeGenerationSession.java
+```
+
+`AttributeGenerationSession.start(game, tape)` executes the generation type the
+Game declares. For `dice` it rolls the declared number of score sets from the
+supplied `RollTape`, asks a set-choice decision when there is more than one, then
+asks one placement decision per Attribute. For `point-buy` it asks one value per
+Attribute, prices each option from the Game's cost table, refuses an unaffordable
+value, and blocks finalisation below the minimum spend. Both modes validate and
+record each answer as a `Contribution`. Any other type is refused with an
+explicit reason.
+
+`session.document()` saves an open session as a versioned text document, and
+`AttributeGenerationSession.resume(game, tape, document)` rebuilds it, including
+the ledger, the event log, the revision, and the pending decision. Resume refuses
+a document from another Game version, a newer contract version, or a different
+generation type.
+
+### Contract
+
+```text
+contract/
+|-- CapabilityIds.java
+|-- Contribution.java
+|-- ContributionChange.java
+|-- ContributionFault.java
+|-- ContributionKind.java
+|-- ContributionLedger.java
+|-- ContractCapability.java
+|-- ContractCompatibility.java
+|-- ContractEvent.java
+|-- ContractEventLog.java
+|-- ContractVersion.java
+|-- DecisionAnswer.java
+|-- DecisionOption.java
+|-- DecisionOutcome.java
+|-- DecisionRejection.java
+|-- DecisionRequest.java
+|-- FinalisationReport.java
+|-- GameContract.java
+|-- LifecycleState.java
+|-- RollTape.java
+|-- RulesRevision.java
+`-- SessionDocument.java
+```
+
+`Game.contract()` publishes what core can execute for the loaded Game. A
+consumer reads the capability list, then asks core for results. Data-only
+elements are reported unsupported with a reason, so no consumer reads their
+flags to choose a mechanic.
+
+A decision request owns the legal options, the selection count, and the
+revision. `DecisionAnswer.validateAgainst(...)` returns a typed rejection for a
+stale revision, an unknown or unavailable option, a duplicate selection, or a
+wrong count. `DecisionOutcome` reports the new revision and the decisions that
+remain open. `ContractEventLog` records typed events in order.
+`FinalisationReport` answers a finalise request; only core decides that a result
+is complete and legal.
+
+`ContributionLedger` keeps values with provenance, a monotonic revision, and
+retraction that removes dependents in one step. A repeated identical write is a
+no-op, so a retried answer is safe. `RulesRevision` binds a character or session
+to one Game and Game version. `RollTape` records every die result or replays a
+recorded run exactly, and refuses a missing or mismatched roll.
 
 ### SupportElements
 

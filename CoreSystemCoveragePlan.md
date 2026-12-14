@@ -80,17 +80,17 @@ Absent:
 - Capability discovery and contract versioning.
 - Movement and spellcasting execution.
 - Owned item instances, general resources, multiclass state.
-- Conversion beyond one level-one PF2e batch.
+- Conversion beyond one level-one ORC batch.
 
 ## Selected Demonstration Systems (2026-12-14)
 
 | System | Licence | Why it is in the proof | What it stresses |
 |---|---|---|---|
-| Pathfinder 2e | ORC | First Game; licensed data already converted at level one | d20 plus modifier against a target number, graded critical outcomes, HP, decision-heavy generation |
-| Mutants & Masterminds 3e | OGL 1.0a | Second Game; licensed data, not yet converted | d20 plus modifier, damage save and soak, conditions instead of hit points, power effects |
+| First Game (ORC source) | ORC | First Game; licensed data already converted at level one | d20 plus modifier against a target number, graded critical outcomes, HP, decision-heavy generation |
+| Second Game (OGL source) | OGL 1.0a | Second Game; licensed data, not yet converted | d20 plus modifier, damage save and soak, conditions instead of hit points, power effects |
 | Dice-pool system (original) | Original expression | Third Game; strongest mechanical contrast | Any die size, variable difficulty, counted successes, soak, health levels with wound penalties, initiative, resource pools |
 
-Why this trio: PF2e and MM3e share a d20-plus-modifier resolution shape, so they
+Why this trio: the two licensed systems share a d20-plus-modifier resolution shape, so they
 test whether the contract stays generic when two systems look alike. The dice-pool
 system changes the resolution family, so it tests the primitive boundary itself. A
 third system that merely reskinned a d20 roll would prove nothing.
@@ -159,7 +159,7 @@ around them.
 
 ### Phase 0 - Close the open prerequisite (1 to 2 weeks)
 
-- Finish the PF2e element mapping in Builder order, starting at Hit Points.
+- Finish the ORC element mapping in Builder order, starting at Hit Points.
 - Convert the second ruleset, then get explicit confirmation that both
   conversions are done.
 - Exit evidence: both prerequisite boxes ticked, no ERROR diagnostics, mapping
@@ -181,24 +181,24 @@ G1 and G2, proven on Attribute generation only.
 ### Phase 2 - First Game end to end (Gate B)
 
 - Extend G2 across Race, Background, Class, Skills, gear, derived state, and
-  finalisation for PF2e.
-- G3 grows only as PF2e demands, one primitive at a time, each with a second
+  finalisation for ORC.
+- G3 grows only as ORC demands, one primitive at a time, each with a second
   later use in mind.
-- Exit evidence: one legal, finalised, combat-ready PF2e character created by the
+- Exit evidence: one legal, finalised, combat-ready ORC character created by the
   core-only controller, exported, reloaded, and identical.
 
 ### Phase 3 - First full combat (part of Gate C)
 
-- G4, G5 and the required part of G6 for PF2e.
+- G4, G5 and the required part of G6 for ORC.
 - Damage stages stay separate: generation, type, mitigation, harm, defeat.
 - Both control modes run on the same decision requests: fully automated, and
   player input. Same requests, different answerer.
-- Exit evidence: two PF2e characters fight to a defined end, twice, with replay
+- Exit evidence: two ORC characters fight to a defined end, twice, with replay
   from the recorded randomness.
 
 ### Phase 4 - Second and third systems (Gate C)
 
-- Add MM3e, then the original dice-pool system (chosen 2026-12-14). It carries
+- Add the second system, then the original dice-pool system (chosen 2026-12-14). It carries
   any die size, so the pool primitive must take the die type as configuration and
   must not assume ten sides anywhere.
 - For each: complete characters, complete combat, both control modes.
@@ -226,8 +226,8 @@ G1 and G2, proven on Attribute generation only.
 
 ## Engineering Rules For Keeping The Claim True
 
-1. **No system name in core.** No `Pf2e`, `MM3e`, or system vocabulary in class,
-   method, field, or diagnostic names.
+1. **No system name in core.** No source-system name or vocabulary in a class, method,
+   field, or diagnostic name.
 2. **Primitive before special case.** New behaviour enters as a generic primitive
    with typed input and output, then a Game configures it.
 3. **Second-use test.** A primitive is not trusted until a second system uses it.
@@ -264,7 +264,7 @@ G1 and G2, proven on Attribute generation only.
   commercial label, rules text, or stat block, and do not fix the die size.
 - **Scope of "standard".** Decide whether core must support level-1 play only
   per system, or full progression, before Phase 5 conformance claims.
-- **PF2e depth.** The current catalog is level one. Progression, feats, and
+- **ORC depth.** The current catalog is level one. Progression, feats, and
   spellcasting need their own bounded increments.
 - **Data-only method resolution.** For `CombatMethod`, `SaveMethod`, and
   `LevelingMethod`, decide per element: execute in core, or mark unsupported and

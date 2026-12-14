@@ -33,22 +33,21 @@ the rules; the consumer contract and interface stay the same.
 
 ### P0. Close the open data prerequisite (Pre-A2)
 
-- [ ] **P0.1** Finish the PF2e source-field-to-core-member mapping in Builder
+- [ ] **P0.1** Finish the ORC source-field-to-core-member mapping in Builder
   order. Attribute Categories, Attributes, and Attribute Generation are crosswalked.
-  **Next element: Hit Points.** Leave MM3e untouched until this mapping is complete.
-  Evidence: `PF2eCharGenMapping.md` covers each Builder element, converted Game has
+  **Next element: Hit Points.** Leave the second system untouched until this mapping is complete.
+  Evidence: `OrcCharGenMapping.md` covers each Builder element, converted Game has
   no ERROR diagnostics, focused conversion tests pass.
-- [ ] **P0.2** Convert the second ruleset to `.gmrf` (MM3e, licence-gated and
-  fail-closed), then get John's explicit confirmation that both conversions are
-  finished. Evidence: second `.gmrf` under `target/generated-games/`, conversion
+- [ ] **P0.2** Convert the second ruleset to `.gmrf` (licence-gated and fail-closed),
+  then get John's explicit confirmation that both conversions are finished. Evidence: second `.gmrf` under `target/generated-games/`, conversion
   report, John's confirmation on record.
 
 ### P1. Freeze the demonstration boundary (A2)
 
 - [ ] **P1.1** Record the three demonstration systems and why they are
   mechanically distinct (A2.1). Chosen with John on 2026-12-14:
-  **PF2e** (ORC), **MM3e** (OGL 1.0a), and an **original dice-pool system** authored
-  by John. The die type is configuration, never fixed: d4, d6, d8, d10, d12, d20,
+  the **ORC system** (ORC licence), the **second licensed system** (OGL 1.0a), and an
+  **original dice-pool system** authored by John. The die type is configuration, never fixed: d4, d6, d8, d10, d12, d20,
   or any custom size. The third Game uses generic mechanics only and no protected expression:
   no name, rules prose, trait list, or stat block from a commercial book. That
   keeps it committable and showable without a licence question. Do not add a
@@ -67,23 +66,52 @@ the rules; the consumer contract and interface stay the same.
 
 ### P2. Contract spine (A3 to A6, Gate A)
 
-- [ ] **P2.1** Define the versioned, transport-neutral Game contract: capability
+- [x] **P2.1** Define the versioned, transport-neutral Game contract: capability
   discovery, compatible-version rules, explicit incompatibility. State the rule
   for every mechanics domain: consumers supply context and choices, never formulas.
   Include the smallest combat-ready character contract and equal direct-Java and
-  background-JVM behaviour (A3.1, A3.2, A3.7, A3.8).
-- [ ] **P2.2** Define decisions and answers, revision and finalisation, partial-state
-  inspection, and typed diagnostics and events (A3.3 to A3.6).
+  background-JVM behaviour (A3.1, A3.2, A3.7, A3.8). Contract spine exists in
+  `com.gamemaker.gmrules.contract`; `Game.contract()` reports each domain as
+  supported or unsupported with a reason. A3.7 and A3.8 (smallest character
+  contract, background-JVM equality) remain open under P2.5 and P5.4.
+- [x] **P2.2** Define decisions and answers, revision and finalisation, partial-state
+  inspection, and typed diagnostics and events (A3.3 to A3.6). Types are published
+  at contract 1.1: `DecisionRequest`, `DecisionAnswer` with typed validation,
+  `DecisionRejection`, `DecisionOutcome`, `LifecycleState`, `FinalisationReport`,
+  `ContractEvent`, and `ContractEventLog`. `AttributeGenerationSession` now runs
+  the protocol for Attributes; the general session and other domains are P2.5.
 - [ ] **P2.3** Establish revision, contribution, and dependency semantics: exact
   rules-revision binding, character-to-Game compatibility, contribution categories,
   revision and retraction, atomic and idempotent answers, minimal dependency model,
-  safe recalculation (A4).
+  safe recalculation (A4). **Partly done at contract 1.3:** `Contribution`,
+  `ContributionLedger`, `ContributionChange`, and `RulesRevision` exist. A repeated
+  identical write is a no-op; a reused id with new content, a missing dependency, or
+  an older revision is refused. Retraction removes dependents transitively.
+  **Still open:** safe recalculation. Retraction deletes calculated values instead
+  of rebuilding them, so a derived value never returns. `RulesRevision` is not yet
+  checked when a character loads. The item stays open until the session recalculates.
 - [ ] **P2.4** Add session persistence and deterministic randomness: versioned
   session format, save and resume, injected and recorded randomness, generation
-  receipt, legacy evidence migration (A5).
+  receipt, legacy evidence migration (A5). **Done:** `RollTape` records every die
+  result or replays a recorded run exactly; `SessionDocument` saves an open
+  session as versioned text and `AttributeGenerationSession.resume(...)` rebuilds
+  it on the same Game version. A newer contract version, another Game version, or
+  a different generation type is refused with a reason. Resume matches an
+  uninterrupted run. **Still open:** generation receipt and legacy evidence
+  migration.
 - [ ] **P2.5** Implement Attribute decisions, random outcomes, and authoritative
   Attribute state, then the core-only controller. Exercise lifecycle and failure
-  cases. **Prove Gate A** (A6).
+  cases. **Prove Gate A** (A6). **Progress:** `AttributeGenerationSession` executes
+  the dice generation type for one score set: it rolls through `RollTape`, asks one
+  placement decision per Attribute, validates and records each answer, blocks
+  finalisation while a score is missing, and replays identically. It honours
+  `numberOfSets`: every declared set is rolled, and a set-choice decision reduces
+  them to one before placement. It also executes `point-buy`: core offers each
+  legal value with its cost, refuses a value the budget cannot pay for, records
+  the spend, and blocks finalisation below the Game's minimum spend. **Still
+  open:** standard arrays and other types, a controller independent of the
+  builder, and the failure cases the gate lists. Save and resume work through
+  `SessionDocument`, so an open session survives a restart.
 - [ ] **P2.6** Replace ignored local Attribute verification with a tracked
   downstream consumer audit that depends only on `gmrules-core`.
 
@@ -262,10 +290,16 @@ parallel because they need no core change.
 
 History stays short here; `PROJECT_NOTES.md` holds the detail.
 
+- 2026-12-14: Contract 1.3 adds contribution types and recorded randomness
+  (`RollTape`). `AttributeGenerationSession` now executes dice Attribute
+  generation end to end; safe recalculation stays open under P2.3.
+- 2026-12-14: Contract spine added. `Game.contract()` publishes versioned
+  capabilities and an explicit incompatibility result. Data-only methods report
+  unsupported with a reason. Core and downstream tests cover it.
 - 2026-12-14: Point Buy scope fault fixed; web JavaScript scope check and
   Character Generator render smoke test added; app.js cache key bumped. See
   `AGENT_HANDOFF.md`.
-- 2026-09-27: PF2e level-one ORC conversion implemented in
+- 2026-09-27: ORC level-one conversion implemented in
   `gmrules-json-converter`; Attribute Categories, Attributes, and Attribute
   Generation crosswalked.
 - 2026-09-07: Phase A1 character audit complete (A1.1 to A1.5).

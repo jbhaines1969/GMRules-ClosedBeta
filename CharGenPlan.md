@@ -643,10 +643,10 @@ order. Advance without a separate manual acceptance gate when the element's
 fields, relationships, and operations resolve through `Game` and `GMRCharacter`
 as core-owned objects and focused verification passes. Do not use later-element
 mechanics to expand an earlier element's ownership. Dice Options need no
-source-completeness gate; John can fill the simple die-size list later. PF2e needs
+source-completeness gate; John can fill the simple die-size list later. ORC needs
 no Attribute category, and boosts, flaws, and key-ability decisions stay with
 their owning Race, Background, Class, and generation contracts. Do not inspect,
-map, or implement MM3e until the PF2e crosswalk is complete.
+map, or implement the second system until the ORC crosswalk is complete.
 Execute one numbered substep per implementation prompt unless a prompt explicitly
 groups them. Each prompt identifies inputs, scope, acceptance evidence,
 compatibility obligations, and unresolved decisions. These packages do not

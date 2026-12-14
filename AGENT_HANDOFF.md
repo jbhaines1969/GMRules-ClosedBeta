@@ -6,7 +6,53 @@ Repo root: `C:\Users\John\IdeaProjects\GMRules-ClosedBeta`
 This is the primary recovery document for the next session. Read `AGENTS.md`, `PROJECT_NOTES.md`, `TODO.md`, `PROJECT_STRUCTURE.md`, `PRODUCT_DESIGN_CONTEXT.md`, and local `USER.md` before editing. Inspect `git status --short`.
 
 Backlog order lives in `TODO.md`. This file records state, decisions, and
-blockers and points there for order. John committed and pushed the verified PF2e conversion batch on 2026-09-07 as `1cfe9a9`; `main` and `origin/main` matched and the worktree was clean immediately afterward.
+blockers and points there for order. John committed and pushed the verified ORC source conversion batch on 2026-09-07 as `1cfe9a9`; `main` and `origin/main` matched and the worktree was clean immediately afterward.
+
+The ORC converter now uses neutral names: `OrcLevelOneConverter`, `OrcConversionMain`,
+and `ConversionReport`. It reads `games/orc-source` by default. Attribution lives in
+`NOTICE`. Verified on 2026-12-14 with `mvn test`: 71 tracked tests pass, and the
+ignored `OrcLevelOneConversionLocalTest` adds 2 passing checks.
+
+Contract spine (TODO P2.1) is in place. `Game.contract()` returns a versioned
+`GameContract` with per-domain `ContractCapability` entries and an explicit
+`ContractCompatibility` result. Core reports `char.creation-session`,
+`combat.damage`, `combat.session`, `combat.saves`, `char.leveling`, and
+`combat.armor-class` as unsupported with a reason. `CharacterFileBuilder` still
+reads `CombatMethod` flags when it writes a `.gmcf`; removing that read is TODO
+P4.5.
+
+Contract 1.1 adds the decision protocol (TODO P2.2): typed `DecisionRequest`,
+`DecisionAnswer` and `DecisionRejection`, revision-bound answers checked by
+`DecisionAnswer.validateAgainst(...)`, `DecisionOutcome`, `LifecycleState`,
+`FinalisationReport`, and an immutable `ContractEventLog`. `session.decisions`
+stays UNSUPPORTED because no session runs the protocol yet.
+
+The first execution-first slice exists. `AttributeGenerationSession` (package
+`session`) runs dice Attribute generation end to end: it rolls through `RollTape`,
+asks one placement decision per Attribute, records each answer in the ledger, and
+blocks finalisation until every Attribute has a score. It honours
+`numberOfSets`: all declared sets are rolled, and a set-choice decision keeps one.
+The same session also executes `point-buy`: core prices every value from the
+Game's cost table, refuses unaffordable values, and blocks finalisation below the
+minimum spend. Both modes are proven by tracked tests. Contract 1.4 adds
+`SessionDocument`: an open session saves as versioned text and resumes on the same
+Game version, with ledger, events, revision, and pending decision intact.
+`session.decisions` and `session.contributions` now report SUPPORTED because the
+session really runs them; `char.creation-session` stays UNSUPPORTED because there
+is no general creation session yet. `AttributeSessionEndToEndTest`
+proves a consumer can do this with choices only. P2.3 was marked complete in error:
+safe recalculation is not implemented, so it is open again and TODO says so.
+
+Contract 1.3 adds TODO P2.3: `Contribution` with `ContributionKind` provenance,
+`ContributionLedger` with monotonic revision and transitive retraction,
+`ContributionChange` faults, and `RulesRevision` for character-to-Game binding.
+The randomness half of P2.4 is also done through `RollTape`, which records rolls
+or replays them exactly; `random.replay` is SUPPORTED. One tracked end-to-end
+test joins the parts: `ContractEndToEndScenarioTest` checks the contract, answers
+a decision, records the answer in the ledger, retracts a dependency, and replays
+the recorded rolls. Next core step is the rest
+of P2.4: versioned session format, save and resume, generation receipt. Then P2.5
+runs the protocol end to end.
 
 Governing architecture rule: core is the only executable authority for rules and
 mechanics. Descendant applications are purpose-specific UIs, automators, bridges,
@@ -102,8 +148,8 @@ pre-change serialized fixture. Full `mvn test` passed 121 tests. Full
 at each final Maven command encountered the sandbox's intermittent classpath/JAR
 access denial immediately after compilation; unchanged reruns passed.
 
-The local LoreKit comparison at `C:/Users/John/Desktop/LoreKit Example` supplied
-Cruncher plus a PF2e pack, not the complete LoreKit host/combat implementation or
+The local earlier-importer comparison at `<local source checkout>` supplied
+a cruncher plus an ORC pack, not the complete earlier-importer host/combat implementation or
 Hedron. Useful abstractions include dependency-ordered calculations, reusable
 build operations, parameterized definitions, and modifier provenance/stacking.
 Do not equate descriptive rule data with executable support: required behavior
@@ -111,22 +157,22 @@ must be demonstrable through core contracts without consumer interpretation.
 
 ## Resume Here: Contract-Driven Character-to-Combat PoC
 
-### PF2e Level-One Provisional Conversion Verified (2026-09-07)
+### ORC Level-One Provisional Conversion Verified (2026-09-07)
 
 John approved a first conversion batch limited to level-one Character Generation
 plus direct ORC dependencies, and approved a first-class core `Action` model rather
 than collapsing actions into `Skill`. The interrupted implementation has now been
 regenerated and verified. Do not restart the design audit or mark the two-ruleset
-prerequisite complete. John directed that the active pass remain PF2e-only: finish
-the PF2e source-field-to-core-member mapping before inspecting, mapping,
-or implementing MM3e.
+prerequisite complete. John directed that the active pass remain ORC-only: finish
+the ORC source-field-to-core-member mapping before inspecting, mapping,
+or implementing the second system.
 
 Committed implementation in `1cfe9a9`:
 
 - New core `CatalogMetadata`, `GameLicenseNotice`, and `GameDiagnostic` types retain
   typed element provenance, structured distribution notices, and explicit
   provisional/unsupported capability diagnostics without preserving or exposing
-  the Foundry rules DSL.
+  the source pack rules DSL.
 - New core `Action extends GameElement` and `Heritage extends GameElement` types are
   registered through new `ElementRegistryKey.ACTIONS` and `.HERITAGES` registries.
   `Action` has a future-facing core mechanic-key association collection; no action
@@ -141,19 +187,19 @@ Committed implementation in `1cfe9a9`:
   and rejects a restricted Heritage paired with the wrong Race/Ancestry through an
   explicit `INVALID_SELECTION` diagnostic.
 - New reactor module `gmrules-json-converter` contains the permanent offline
-  `FoundryPf2eLevelOneConverter`, report, and CLI. It reads ignored local
-  `games/pf2e`, accepts exact `system.publication.license == ORC`, excludes OGL and
-  unknown licenses, uses Foundry IDs only in a transient source-to-core join map,
+  `OrcLevelOneConverter`, report, and CLI. It reads ignored local
+  `games/orc-source`, accepts exact `system.publication.license == ORC`, excludes OGL and
+  unknown licenses, uses source pack IDs only in a transient source-to-core join map,
   creates new core identities, selects level-one seeds, traverses non-description
   mechanical references, and writes only to ignored `target/generated-games/`.
 - Converter mappings currently produce Race, Heritage, Background, CharacterClass,
   Skill categories/types, Action, Spell, Weapon, Armor, Equipment, Deity, Status,
-  six Attributes, and the standard PF2e Skills. Foundry rule-element keys are retained
+  six Attributes, and the standard ORC Skills. source pack rule-element keys are retained
   only as unsupported-type diagnostics on element metadata; consumers must not run
   them.
 - Focused ignored local tests were added at
   `gmrules-core/src/test/java/com/gamemaker/gmrules/ActionHeritageLocalTest.java` and
-  `gmrules-json-converter/src/test/java/com/gamemaker/gmrules/converter/FoundryLevelOneConversionLocalTest.java`.
+  `gmrules-json-converter/src/test/java/com/gamemaker/gmrules/converter/OrcLevelOneConversionLocalTest.java`.
 
 Final verified checkpoint:
 
@@ -173,34 +219,34 @@ Final verified checkpoint:
   feats resolve through `Background.backgroundSkillIds`; Ancestry features resolve
   through `Race.racialSkills`; and Heritage `GrantItem` rules resolve through
   `Heritage.grantedSkillIds`.
-- Foundry UUID references may contain source IDs or display names. Registration now
+- Source UUID references may contain source IDs or display names. Registration now
   creates transient lookup aliases for both forms. The duplicate class-feature
   wrapper `Shield Block` aliases to the actual Feat Skill instead of creating a
-  second Skill. The local converter test now asserts Champion receives that actual
+  second Skill. The local converter test now asserts the class receives that actual
   Skill ID and that the final Game has no ERROR diagnostics.
 - The generated Game reports eleven warnings: the duplicate `Shield Block`, the seven
-  omitted Heritages, the provisional level-one scope, unsupported Foundry rule
+  omitted Heritages, the provisional level-one scope, unsupported source rule
   elements, and unsupported Attribute Generation. It reports no ERROR diagnostics.
   `git diff --check` passes.
 
-Resume at `TODO.md` P0.1: produce the complete PF2e source-field-to-core-member
+Resume at `TODO.md` P0.1: produce the complete ORC source-field-to-core-member
 crosswalk. Classify each relevant field as mapped,
 core-refactor-required, explicitly unsupported, or intentionally omitted, including
-relationship resolution and diagnostics. Do not inspect, map, or implement MM3e in
+relationship resolution and diagnostics. Do not inspect, map, or implement the second system in
 this pass. Work in the current shared Builder order, one Character element at a
 time. Advance without a separate manual acceptance gate when mapped fields,
 relationships, and operations resolve through core `Game` and `GMRCharacter`
 ownership and focused verification passes. Dice Options may be filled manually
-later. PF2e needs no Attribute category; the existing six core Attributes are
+later. ORC needs no Attribute category; the existing six core Attributes are
 sufficient, with transient short-slug aliases still required for later references.
 Keep boosts, flaws, and key-ability decisions with their owning later elements and
-generation contracts. After completing the PF2e mapping, return separately to the second
+generation contracts. After completing the ORC mapping, return separately to the second
 conversion. Leave the prerequisite unchecked until John explicitly confirms both
 conversions are finished; then start A2.1, select the third demonstration Game,
 build the support matrix, and choose the first complete delivery boundary.
 
 The first detailed increment, Attribute Categories and Attributes, is now mapped in
-`PF2eCharGenMapping.md`. The converter retains the six existing core Attribute
+`OrcCharGenMapping.md`. The converter retains the six existing core Attribute
 definitions and now adds transient `str`/`dex`/`con`/`int`/`wis`/`cha` aliases to
 their fresh core IDs. Missing alias targets emit `ATTRIBUTE_ALIAS_TARGET_MISSING`
 as an ERROR. No scores, boosts, flaws, key-ability decisions, modifier calculation,
@@ -210,15 +256,15 @@ with zero ERROR diagnostics. John removed the per-element manual acceptance gate
 advance to Attribute Generation, the next shared Builder element. Full `mvn test` and
 `mvn package` also pass all 133 tests and rebuild `target/gmrules-app.jar`.
 
-Attribute Generation is now completely crosswalked in `PF2eCharGenMapping.md`.
+Attribute Generation is now completely crosswalked in `OrcCharGenMapping.md`.
 The converter preserves canonical Strength-through-Charisma order, clears the
 inherited default dice type, stores an explicit empty generation-option list, and
 emits `UNSUPPORTED_ATTRIBUTE_GENERATION`. It does not expose boost arrays or encode
 them as point buy. The crosswalk records all 31 Ancestry shapes, 232 Background
-shapes, 28 Class key-ability shapes including Psychic's feature-owned exception,
+shapes, 28 Class key-ability shapes including one feature-owned exception,
 and every current Builder generation field. The required future boundary remains a
 system-agnostic typed decision/contribution session with provenance, dependency,
-retraction, persistence, and authoritative final state; no PF2e-named core API was
+retraction, persistence, and authoritative final state; no source-named core API was
 added. Focused tests, full `mvn test`, and full `mvn package` pass all 133 tests,
 including generation capability/order persistence. The mapping pass continues at Hit Points
 (`TODO.md` P0.1).
@@ -228,7 +274,7 @@ conversion inputs and reference checkouts that may mix redistributable and licen
 content. Generated conversion output remains under ignored `target/generated-games/`.
 
 No server was started. The Java process left by the interrupted Maven run was
-stopped before this checkpoint. The local Foundry directory remains ignored and
+stopped before this checkpoint. The local source pack directory remains ignored and
 must never be added to Git. Do not overwrite any user/runtime `.gmrf` or `.gmcf`.
 
 John's immediate priority is complete core-owned Character Generation and a usable
@@ -256,9 +302,9 @@ findings are now the concise ownership map, 12 dependency/authority violations,
 compatibility map, and ordered core migration set. Resume at the added single
 Pre-A2 data prerequisite in `TODO.md`: convert both JSON rulesets to `.gmrf`, and
 do not mark it complete until John explicitly confirms both conversions are
-finished. The full LoreKit 0.1.0 audit is preserved in
-`JSON_to_gmrf_OpenQuestions.md`. The standalone PF2e JSON is byte-identical to the
-PF2e system pack. Contrary to the initial hypothesis, the PF2e plugin has no hidden
+finished. The full earlier-importer 0.1.0 audit is preserved in
+`JSON_to_gmrf_OpenQuestions.md`. The standalone ORC JSON is byte-identical to the
+ORC system pack. Contrary to the initial hypothesis, the source plugin has no hidden
 Python option definitions; generic Cruncher recalculates caller-supplied state and
 does not execute the class `features` or `choices` arrays as Character Generation.
 Fifteen level-1 class-choice families and most symbolic features lack definitions.
@@ -266,26 +312,26 @@ The complete PF2ools checkout does not fill that gap: its generated datatype ind
 has backgrounds and support records but no classes, ancestries, heritages, feats,
 spells, or equipment; only six records, all backgrounds, are from its sole
 ORC-identified source. Its scripts only index and bundle existing data. John has
-now supplied the complete Foundry PF2e packs under ignored `games/`; never add that
+now supplied the complete ORC packs under ignored `games/`; never add that
 local source tree to Git because it mixes redistributable and licensed content. Each
 object is expected to identify its license at `system.publication.license`. Analyze
 the packs by accepting only records explicitly marked `ORC` and ignoring records
 marked `OGL`; treat missing, blank, or unknown license values as excluded with an
 explicit diagnostic. Do not infer permission from a pack, source, directory, or
 related record. The completed first converter batch uses the scoped source plan in
-`FoundryCharGenFolderPlan.md`, follows ORC-only references, and excludes unrelated
-bestiaries, pregens, macros, and campaign content. The Foundry `class-features/`
-records supplied the fifteen choice families absent from LoreKit, including Hunter's
+`OrcSourceFolderPlan.md`, follows ORC-only references, and excludes unrelated
+bestiaries, pregens, macros, and campaign content. The source pack `class-features/`
+records supplied the fifteen choice families absent from earlier-importer, including Hunter's
 Edge candidates and Patron.
-John designated ORC Foundry records as authoritative over conflicting LoreKit
+John designated source records as authoritative over conflicting earlier-importer
 catalog/progression data. The scoped scan found 12,479 ORC definition records and
-1,561 ORC support records, with no missing license fields. Foundry resolves the
-background feats and Remaster class options. The converter uses Foundry's Champion
-progression rather than LoreKit's legacy `Divine Ally` requirement. John selected,
+1,561 ORC support records, with no missing license fields. The source resolves the
+background feats and revised class options. The converter uses the source's class-feature
+progression rather than the earlier importer's legacy requirement. John selected,
 and the implementation preserves, an explicitly provisional level-one catalog with
 resolved core object relationships, unsupported-capability diagnostics, and no
 claim of automated legal Character Generation. Higher-level-only content remains
-deferred, and no consumer may execute or interpret Foundry rule elements.
+deferred, and no consumer may execute or interpret source pack rule elements.
 After both conversions, resume A2.1, select the third materially different milestone Game,
 build the support matrix, and choose the first complete delivery boundary in plan
 order.

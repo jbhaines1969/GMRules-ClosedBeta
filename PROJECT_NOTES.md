@@ -80,9 +80,9 @@ compatibility map, and the ordered core migration set through the three-Game pro
 and later presenter work. Before A2.1, one added data prerequisite tracks converting
 both of John's JSON rulesets into `.gmrf`. It remains one unchecked item until John
 explicitly confirms both conversions are finished; then resume A2.1 and select the
-third materially different milestone Game. The full LoreKit 0.1.0 repository audit
-is recorded in `JSON_to_gmrf_OpenQuestions.md`. The standalone PF2e JSON is identical
-to LoreKit's PF2e pack, but the PF2e plugin has no hidden Python option definitions:
+third materially different milestone Game. The full earlier-importer repository audit
+is recorded in `JSON_to_gmrf_OpenQuestions.md`. The standalone ORC JSON is identical
+to the earlier importer's ORC pack, but the ORC plugin has no hidden Python option definitions:
 Cruncher generically recalculates caller-supplied state and does not consume class
 `features` or `choices` as an authoritative generation workflow. Fifteen level-1
 class-choice families and most symbolic class features lack supplied definitions.
@@ -92,71 +92,71 @@ records but no classes, ancestries, heritages, feats, spells, or equipment. Only
 six records, all backgrounds, belong to its sole ORC-identified source; most content
 is legacy OGL-era material under source-specific metadata and the repository's
 stated Community Use boundary. It does not fill any missing class-choice family.
-John supplied the complete Foundry PF2e packs locally under ignored `games/`.
+John supplied the complete ORC packs locally under ignored `games/`.
 They are analysis input only and must remain excluded from Git because the packs
 mix redistributable and licensed content. Every pack object is expected to declare
 its license at metadata path `system.publication.license`. The conversion source
 filter may include only objects explicitly marked `ORC`; it must ignore objects
 marked `OGL`. Missing, blank, or unrecognized license values must fail closed with
 diagnostics rather than being inferred from a neighboring record, pack, or source.
-Use the Foundry data to resolve the incomplete LoreKit class-choice catalogs, but
-preserve only permitted object data in conversion outputs and manifests. LoreKit's
-materially different MM3e/OGL pack remains a possible second ruleset, but John
-explicitly deferred all MM3e inspection, mapping, and implementation until the PF2e
+Use the source data to resolve the incomplete earlier-importer class-choice catalogs, but
+preserve only permitted object data in conversion outputs and manifests. The earlier importer's
+materially different OGL pack remains a possible second ruleset, but John
+explicitly deferred all second-system inspection, mapping, and implementation until the ORC
 field/member mapping is complete. Keep the active conversion pass
-PF2e-only so the two schemas do not cross-contaminate the core design process.
-John also set the PF2e mapping method: follow the current shared Builder order, one
+ORC-only so the two schemas do not cross-contaminate the core design process.
+John also set the ORC mapping method: follow the current shared Builder order, one
 Character element at a time. Advance without separate manual approval when its
 fields, relationships, and operations resolve through core `Game`/`GMRCharacter`
 ownership and focused verification passes. Dice Options
-are a simple manual-fill list and are not a source-completeness blocker. PF2e's six
+are a simple manual-fill list and are not a source-completeness blocker. ORC's six
 abilities require no Attribute category and fit the existing core `Attribute` model.
 The converter uses transient aliases from `str`, `dex`, `con`, `int`, `wis`, and
 `cha` to the new core Attribute IDs. Ancestry/background boosts and flaws plus
 class key-ability choices remain with their owning later elements and generation
 contracts rather than becoming fields on `Attribute`.
-The first detailed mapping increment is now implemented in `PF2eCharGenMapping.md`.
+The first detailed mapping increment is now implemented in `OrcCharGenMapping.md`.
 The six aliases exist only in the converter's transient source-to-core join map;
 missing targets produce `ATTRIBUTE_ALIAS_TARGET_MISSING` ERROR diagnostics. The
 Attribute definition, relationship, omission, and deferred-mechanics classifications
 are complete. Attribute Generation is also fully crosswalked. The converter now
 persists canonical ability order, stores an explicit empty generation-option list,
 clears the inherited default dice type, and emits `UNSUPPORTED_ATTRIBUTE_GENERATION`.
-PF2e Ancestry, Background, Class, and feature choices remain converter inputs to a
-future system-agnostic decision/contribution contract; no PF2e stage vocabulary was
+ORC Ancestry, Background, Class, and feature choices remain converter inputs to a
+future system-agnostic decision/contribution contract; no ORC stage vocabulary was
 added to core. Hit Points is the next Builder mapping space.
-`FoundryCharGenFolderPlan.md` records the initial ORC-only source scope. Required
+`OrcSourceFolderPlan.md` records the initial ORC-only source scope. Required
 definition packs are ancestries, ancestry features, heritages, backgrounds,
 classes, class features, feats, equipment, spells, deities, familiar abilities,
 and actions. Conditions and effect packs are reference-driven only; bestiaries,
 pregens, macros, and campaign/scenario content are excluded from the initial pass.
 Folder indexes, filenames, and one schema sample per candidate pack confirm that
-`class-features/` contains the option families missing from LoreKit.
-John designated ORC Foundry records as authoritative over conflicting LoreKit
+`class-features/` contains the option families missing from the earlier importer.
+John designated source records as authoritative over conflicting earlier-importer
 catalog and progression data. The full scoped license scan found 12,479 ORC
 definition records and 1,561 ORC support records with no missing license fields.
-Foundry resolves the absent background feats and Remaster option families. In
-particular, use the Foundry Champion's level-3 `Blessing of the Devoted`; discard
-LoreKit's inconsistent legacy `Divine Ally` requirement. The source still uses 34
-Foundry rule-element operations that core cannot currently execute.
+The source resolves the absent background feats and revised option families. In
+particular, use the source's level-3 class-feature record; discard
+the earlier importer's inconsistent legacy requirement. The source still uses 34
+source rule-element operations that core cannot currently execute.
 John chose the provisional-catalog-first boundary. The initial `.gmrf` may support
 human-guided paper-and-dice Character Generation with permitted catalogs and
 resolved object relationships while core reports unsupported automation and
-incomplete legality explicitly. Consumers must not interpret Foundry rule elements;
+incomplete legality explicitly. Consumers must not interpret source rule elements;
 mechanics move behind core contracts in later Character Generation steps.
 The first conversion batch is limited to level-1 creation and direct ORC
 dependencies. Higher-level-only content is deferred so implementation and review
 remain in small, usage-conscious batches.
 
-The first PF2e conversion batch is now implemented in the permanent offline
+The first ORC conversion batch is now implemented in the permanent offline
 `gmrules-json-converter` module. Core adds typed catalog provenance, distribution
 notices, catalog diagnostics, first-class `Action` and `Heritage` elements, their
 registries, and optional Heritage construction/ancestry validation. The converter
-accepts only exact ORC records, creates fresh core identities, uses Foundry IDs and
+accepts only exact ORC records, creates fresh core identities, uses source IDs and
 names only in transient joins, resolves level-one ancestry, heritage, background,
 and class grants to core objects, and writes generated `.gmrf` files only under
-ignored `target/generated-games/`. Foundry rule elements remain diagnostic metadata;
-neither core consumers nor the artifact execute the Foundry rules DSL.
+ignored `target/generated-games/`. Source rule elements remain diagnostic metadata;
+neither core consumers nor the artifact execute the source rules DSL.
 
 Verification on 2026-09-07 passed full `mvn test` and `mvn package` with 132 tests.
 The regenerated provisional artifact contains 31 Races, 198 Heritages, 232
