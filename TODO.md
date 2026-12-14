@@ -80,7 +80,7 @@ the rules; the consumer contract and interface stay the same.
   `DecisionRejection`, `DecisionOutcome`, `LifecycleState`, `FinalisationReport`,
   `ContractEvent`, and `ContractEventLog`. `AttributeGenerationSession` now runs
   the protocol for Attributes; the general session and other domains are P2.5.
-- [ ] **P2.3** Establish revision, contribution, and dependency semantics: exact
+- [x] **P2.3** Establish revision, contribution, and dependency semantics: exact
   rules-revision binding, character-to-Game compatibility, contribution categories,
   revision and retraction, atomic and idempotent answers, minimal dependency model,
   safe recalculation (A4). **Done:** `Contribution`, `ContributionLedger`,
@@ -91,8 +91,13 @@ the rules; the consumer contract and interface stay the same.
   from the dependencies that remain instead of deleting it, and
   `apply(contribution, calculator)` rebuilds it again when the dependency returns.
   Chained calculated values settle in any list order, because the rebuild loop
-  repeats until no amount changes. **Still open:** `RulesRevision` is not checked
-  when a character or session loads through `GameIO`.
+  repeats until no amount changes. `RulesRevision` is checked at the load
+  boundary: `GameIO.characterRefusalReason(...)` and
+  `GameIO.sessionRefusalReason(...)` return a clear reason when the saved state
+  belongs to another Game or Game version, and `GameIO.readSession(...)` refuses
+  such a session with `IllegalStateException` before it resumes. The web
+  character import refuses the same mismatch with the reason as the error.
+  `RulesRevisionLoadTest` proves the match and the refusals.
 - [ ] **P2.4** Add session persistence and deterministic randomness: versioned
   session format, save and resume, injected and recorded randomness, generation
   receipt, legacy evidence migration (A5). **Done:** `RollTape` records every die

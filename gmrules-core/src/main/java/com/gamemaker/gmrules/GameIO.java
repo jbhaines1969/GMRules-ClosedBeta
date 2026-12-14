@@ -17,7 +17,13 @@ import com.gamemaker.gmrules.GameMechanics.*;
 
 import com.gamemaker.gmrules.CharacterElements.*;
 import com.gamemaker.gmrules.SupportElements.*;
+import com.gamemaker.gmrules.contract.ContractVersion;
+import com.gamemaker.gmrules.contract.RollTape;
+import com.gamemaker.gmrules.contract.RulesRevision;
+import com.gamemaker.gmrules.contract.SessionDocument;
+import com.gamemaker.gmrules.session.AttributeGenerationSession;
 import java.io.*;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.Objects;
 
@@ -181,6 +187,71 @@ public class GameIO {
 
     public Game loadGame(Path path) throws IOException, ClassNotFoundException {
         return readGame(path);
+    }
+
+    /**
+     * Refusal reason when a loaded character belongs to another Game or Game
+     * version. Returns an empty string when the character matches the Game.
+     */
+    public static String characterRefusalReason(GMRCharacter character, Game game) {
+        GMRCharacter safeCharacter = Objects.requireNonNullElseGet(character, GMRCharacter::new);
+        Game safeGame = Objects.requireNonNullElseGet(game, () -> new Game(""));
+        String savedId = Objects.toString(safeCharacter.getSourceGameId(), "").trim();
+        String savedVersion = Objects.toString(safeCharacter.getSourceGameVersion(), "").trim();
+        RulesRevision loaded = safeGame.rulesRevision();
+        if (savedId.isEmpty() || savedVersion.isEmpty()) {
+            return "The character records no source rules revision and cannot be loaded into "
+                + loaded.describe() + ".";
+        }
+        RulesRevision saved = new RulesRevision(
+            savedId,
+            safeCharacter.getSourceGameName(),
+            savedVersion,
+            ContractVersion.CURRENT
+        );
+        if (saved.matches(loaded)) {
+            return "";
+        }
+        return "The character belongs to " + saved.describe()
+            + " and the loaded Game is " + loaded.describe() + ".";
+    }
+
+    /**
+     * Refusal reason for a loaded session document. Returns an empty string when
+     * the document can be opened by the loaded Game.
+     */
+    public static String sessionRefusalReason(SessionDocument document, Game game) {
+        SessionDocument safeDocument = Objects.requireNonNull(
+            document, "A session document is required.");
+        Game safeGame = Objects.requireNonNullElseGet(game, () -> new Game(""));
+        return safeDocument.refusalReason(safeGame);
+    }
+
+    /**
+     * Loads a saved session and checks its rules revision before resuming it.
+     *
+     * @throws IllegalStateException when the session belongs to another Game or
+     *     Game version, with the refusal reason as the message
+     * @throws IOException when the file is missing or not a session document
+     */
+    public static AttributeGenerationSession readSession(Path path, Game game, RollTape tape)
+            throws IOException {
+        Path safePath = Objects.requireNonNullElseGet(path, () -> Paths.get(""));
+        if (!Files.exists(safePath)) {
+            throw new FileNotFoundException("Session file not found: " + safePath);
+        }
+        String text = Files.readString(safePath, StandardCharsets.UTF_8);
+        SessionDocument document;
+        try {
+            document = SessionDocument.fromText(text);
+        } catch (RuntimeException e) {
+            throw new IOException("Invalid session file: " + e.getMessage(), e);
+        }
+        String refusal = sessionRefusalReason(document, game);
+        if (!refusal.isEmpty()) {
+            throw new IllegalStateException(refusal);
+        }
+        return AttributeGenerationSession.resume(game, tape, document);
     }
 
     private ObjectInputFilter buildInputFilter() {

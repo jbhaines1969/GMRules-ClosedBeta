@@ -441,6 +441,14 @@ value, and blocks finalisation below the minimum spend. Both modes validate and
 record each answer as a `Contribution`. Any other type is refused with an
 explicit reason.
 
+`GameIO.characterRefusalReason(character, game)` and
+`GameIO.sessionRefusalReason(document, game)` check `RulesRevision` and return a
+clear refusal reason on a mismatch, or the empty string on a match.
+`GameIO.readSession(path, game, tape)` loads a saved session file, refuses a
+mismatched Game or Game version before resuming, and otherwise resumes it.
+`RulesRevisionLoadTest` covers the match and the refusals for a character and a
+session.
+
 `session.document()` saves an open session as a versioned text document, and
 `AttributeGenerationSession.resume(game, tape, document)` rebuilds it, including
 the ledger, the event log, the revision, and the pending decision. Resume refuses

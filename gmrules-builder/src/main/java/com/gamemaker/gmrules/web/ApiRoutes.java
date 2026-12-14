@@ -27,6 +27,7 @@ import com.gamemaker.gmrules.ElementRegistry;
 import com.gamemaker.gmrules.ElementRegistryKey;
 import com.gamemaker.gmrules.Game;
 import com.gamemaker.gmrules.GameElement;
+import com.gamemaker.gmrules.GameIO;
 import com.gamemaker.gmrules.GameMechanics.ArmorClassMethod;
 import com.gamemaker.gmrules.GameMechanics.AttackMethod;
 import com.gamemaker.gmrules.GameMechanics.AttackResolution;
@@ -1458,6 +1459,11 @@ public final class ApiRoutes {
                 return;
             }
             DraftStore.Draft draft = ctx.getDraftStore().openDraft(gameDraftId);
+            String refusal = GameIO.characterRefusalReason(characterFile.getCharacter(), draft.getGame());
+            if (!refusal.isEmpty()) {
+                ctx.json(400, Map.of("error", refusal));
+                return;
+            }
             session.setDraftId(draft.getId());
             String text = serializeCharacterFileDraft(characterFile, gameDraftId);
             ctx.json(200, Map.of(

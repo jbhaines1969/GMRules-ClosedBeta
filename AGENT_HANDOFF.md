@@ -46,8 +46,15 @@ lets a retraction rebuild a calculated value from the dependencies that remain,
 and a later re-add rebuilds it again. Chained calculated values settle in any
 list order: the rebuild loop repeats until no amount changes, and it skips a
 target only when the calculator returns the amount the target already holds.
-Still open in P2.3: `RulesRevision` is not checked when a character or session
-loads through `GameIO`.
+P2.3 is now complete. `GameIO.characterRefusalReason(character, game)` and
+`GameIO.sessionRefusalReason(document, game)` return a clear reason when the
+saved state belongs to another Game or Game version, and the empty string on a
+match. `GameIO.readSession(path, game, tape)` loads a saved session file, refuses
+a mismatch with `IllegalStateException` before resuming, and otherwise resumes it.
+The web character import in `ApiRoutes` calls `characterRefusalReason` and returns
+the reason as the error. `RulesRevisionLoadTest` covers the character and
+session match and refusals. Next core step is the rest of P2.4: generation
+receipt and legacy evidence migration.
 
 Contract 1.3 adds TODO P2.3: `Contribution` with `ContributionKind` provenance,
 `ContributionLedger` with monotonic revision and transitive retraction,
