@@ -15,6 +15,7 @@ import com.gamemaker.gmrules.CharacterElements.CharacterClass;
 import com.gamemaker.gmrules.CharacterElements.Heritage;
 import com.gamemaker.gmrules.CharacterElements.Race;
 import com.gamemaker.gmrules.CharacterElements.Skill;
+import com.gamemaker.gmrules.GameMechanics.ClassSelection;
 import com.gamemaker.gmrules.GameElements.Armor;
 import com.gamemaker.gmrules.GameElements.Currency;
 import com.gamemaker.gmrules.GameElements.Equipment;
@@ -132,6 +133,24 @@ public final class GMRCharacter implements Serializable {
             "startingMoneyCurrency",
             diagnostics
         );
+        if (resolvedClass != null) {
+            ClassSelection.Result classSelection = ClassSelection.evaluate(
+                resolvedClass,
+                safeInput.attributeScores
+            );
+            if (!classSelection.isEligible()) {
+                diagnostics.add(new Diagnostic(
+                    DiagnosticCode.INVALID_SELECTION,
+                    "characterClass",
+                    safeInput.characterClassId,
+                    CharacterClass.class.getName(),
+                    CharacterClass.class.getName(),
+                    "The Class requires Attribute " + classSelection.getAttributeId()
+                        + " to be at least " + classSelection.getRequiredScore()
+                        + "; the character has " + classSelection.getActualScore() + "."
+                ));
+            }
+        }
         if (!safeInput.heritageId.isEmpty() && !safeInput.raceId.isEmpty()
             && resolvedHeritage != null && resolvedRace != null
             && !resolvedHeritage.isUnrestrictedAncestry()

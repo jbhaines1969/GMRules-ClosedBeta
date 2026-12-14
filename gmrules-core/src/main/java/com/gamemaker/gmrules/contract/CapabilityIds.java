@@ -22,6 +22,9 @@ public final class CapabilityIds {
     /** Core generates Attribute values from the Game's declared generation type. */
     public static final String ATTRIBUTE_GENERATION = "char.attribute-generation";
 
+    /** Core names the legal Character Classes and the reason for each refusal. */
+    public static final String CLASS_SELECTION = "char.class-selection";
+
     /** Core drives a character-creation session, asking the consumer for choices. */
     public static final String CREATION_SESSION = "char.creation-session";
 

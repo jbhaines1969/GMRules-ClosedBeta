@@ -134,7 +134,14 @@ the rules; the consumer contract and interface stay the same.
   policy: core returns the warning and legal repair decisions; strict rejection
   stays available.
 - [ ] **P3.2** Integrate Class and required character options, with core-owned
-  prerequisites, exclusions, and limits.
+  prerequisites, exclusions, and limits. **Progress:** core now has a
+  `ClassSelection` gate, `Game.getClassSelectionOptions(...)` and
+  `Game.selectClass(...)`. It reports each Class with an eligible flag and a
+  typed reason: unknown id or a missing Attribute minimum. The gate also runs in
+  `GMRCharacter.construct`, which refuses an ineligible Class with an
+  `INVALID_SELECTION` diagnostic. `char.class-selection` is a contract capability
+  at 1.7. **Still open:** exclusions and alignment or multiclass limits, applying
+  Class grants, and the Skill-point budget.
 - [ ] **P3.3** Integrate Skills and required abilities: character-owned state,
   granted versus selected ranks, overlaps, specialisation only where required.
 - [ ] **P3.4** Add starting resources and minimal owned-item state: stable instance

@@ -65,6 +65,18 @@ writes as text and reads back, so the evidence outlives the session.
 both refusals. Next core step is the remaining P2.4 item: legacy evidence
 migration.
 
+Contract 1.7 adds core class selection, the first part of P3.2.
+`ClassSelection` gives every Character Class an eligible flag and a typed reason:
+an unknown id or a missing Attribute minimum. `Game.getClassSelectionOptions(...)`
+returns the legal Classes and `Game.selectClass(...)` revalidates one id.
+`GMRCharacter.construct` runs the same gate and reports `INVALID_SELECTION` for
+an ineligible Class, so the direct gate and construction cannot disagree.
+`char.class-selection` is SUPPORTED when the Game defines Classes and
+UNSUPPORTED with a reason when it does not. `ClassSelectionTest` covers the
+match, the refusal, the contract status, and both construction paths. Still open
+in P3.2: exclusions, alignment and multiclass limits, Class grants, and the
+Skill-point budget.
+
 Contract 1.3 adds TODO P2.3: `Contribution` with `ContributionKind` provenance,
 `ContributionLedger` with monotonic revision and transitive retraction,
 `ContributionChange` faults, and `RulesRevision` for character-to-Game binding.

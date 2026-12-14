@@ -413,6 +413,7 @@ GameMechanics/
 |-- AttributeGenerationMethod.java
 |-- AttributeGenerationResolver.java
 |-- BackgroundSelection.java
+|-- ClassSelection.java
 |-- CombatMethod.java
 |-- DefenseMethod.java
 |-- DiceRoller.java
@@ -424,6 +425,13 @@ GameMechanics/
 |-- RollAdjustmentMethod.java
 `-- SaveMethod.java
 ```
+
+`ClassSelection`, `RaceSelection`, and `BackgroundSelection` are core-owned
+eligibility gates. Each returns every option with an eligible flag and a typed
+reason: an unknown id, a playable-flag refusal, a race restriction, or a missing
+Attribute minimum. A consumer chooses among the eligible options and never
+decides legality. `GMRCharacter.construct` runs the same Class gate, so a
+character cannot enter with a Class whose Attribute requirement it fails.
 
 ### Session
 

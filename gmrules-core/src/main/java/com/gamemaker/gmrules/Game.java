@@ -1335,6 +1335,26 @@ public class Game extends GameElement {
         );
     }
 
+    /** Returns only Character Classes legal for the current Attribute state. */
+    public List<ClassSelection.Result> getClassSelectionOptions(Map<String, Integer> attributeScores) {
+        return ClassSelection.eligibleOptions(
+            getElementRegistry(ElementRegistryKey.CHARACTER_CLASSES).getAllReadOnly(),
+            attributeScores
+        );
+    }
+
+    /** Resolves one stable Class id through the same core-owned eligibility gate. */
+    public ClassSelection.Result selectClass(
+        String classId,
+        Map<String, Integer> attributeScores
+    ) {
+        return ClassSelection.select(
+            getElementRegistry(ElementRegistryKey.CHARACTER_CLASSES).getAllReadOnly(),
+            attributeScores,
+            classId
+        );
+    }
+
     public void setAttributeAssignmentOrder(Collection<String> attributeIds) {
         Collection<String> safeIds = Objects.requireNonNullElseGet(attributeIds, List::of);
         LinkedHashMap<String, Attribute> currentAttributes = new LinkedHashMap<>();
@@ -1488,6 +1508,16 @@ public class Game extends GameElement {
                 "The Game declares no Attribute generation type."
             ));
 
+        boolean hasClasses = !getElementRegistry(
+            ElementRegistryKey.CHARACTER_CLASSES
+        ).getAllReadOnly().isEmpty();
+        values.add(hasClasses
+            ? ContractCapability.supported(CapabilityIds.CLASS_SELECTION, 1)
+            : ContractCapability.unsupported(
+                CapabilityIds.CLASS_SELECTION,
+                1,
+                "The Game defines no Character Classes, so there is nothing to select."
+            ));
         values.add(ContractCapability.unsupported(
             CapabilityIds.CREATION_SESSION,
             1,
