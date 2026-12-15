@@ -51,9 +51,13 @@ P2.3 is now complete. `GameIO.characterRefusalReason(character, game)` and
 saved state belongs to another Game or Game version, and the empty string on a
 match. `GameIO.readSession(path, game, tape)` loads a saved session file, refuses
 a mismatch with `IllegalStateException` before resuming, and otherwise resumes it.
-The web character import in `ApiRoutes` calls `characterRefusalReason` and returns
-the reason as the error. `RulesRevisionLoadTest` covers the character and
-session match and refusals.
+The web character import in `ApiRoutes` called `characterRefusalReason` and returned
+the reason as the error. Contract 1.27 removed that check, the `GameIO` refusal
+helpers, `GameIO.readSession`, `GameIO.renameGame`, the orphan-cleanup helpers, and
+`RulesRevisionLoadTest`. `GameIO` now only serializes and loads a Game object:
+`writeGame`, `writeGameSilent`, `readGame`, and `loadGame`. `SessionDocument` and
+`AttributeGenerationSession.resume` still check a session's rules revision; that
+check is separate from `GameIO`.
 
 Contract 1.6 starts the rest of P2.4 with the generation receipt.
 `AttributeGenerationSession.receipt()` issues a `GenerationReceipt` for a
@@ -81,10 +85,12 @@ Contract 1.8 applies Class grants in core. `ClassGrants.of(characterClass, level
 reads Class Skills, automatic Skills, weapon, armor, tool, and saving-throw
 proficiencies, and the resource amount for the level. `GMRCharacter.applyClassGrants`
 adds granted Skills without lowering a draft rank and sets proficiencies and
-resources. `GMRCharacter.applyClass(game, classId)` checks the Class through
-`ClassSelection` first, then clears the old Class Skills, proficiencies, and
-resources before it applies the new grant. A refused Class leaves the character
-unchanged. Construction applies the same grants for a supplied Class id.
+resources. `GMRCharacter.setCharacterClass(game, classId)` is the one call that
+gives a Class, for creation or a change. It checks the Class through
+`ClassSelection` first, then clears the old Class Skills and every Skill that
+points bought, clears the old proficiencies and resources, and applies the new
+grants. A refused Class leaves the character unchanged. Construction calls the
+same method for a supplied Class id; no other public method sets a Class.
 `ClassGrantsTest` covers the grant contents, both refusals, the draft-rank case,
 and recalculation across a Class change.
 
@@ -96,7 +102,8 @@ spent and remaining points, the Class and automatic Skill ids, and the Class and
 other Skill rank caps from the declared formulas. `GMRCharacter.spendSkillPoint`
 refuses an unknown Skill, a negative rank, a rank over the cap, or an overspend,
 and leaves the character unchanged on refusal. `validateSkillPoints` checks a
-whole plan, and `applyClass` refuses a Class change that breaks the current plan.
+whole plan. A Class change starts the plan fresh and never refuses because the old
+plan was larger.
 `char.skill-points` is a capability. `SkillPointBudgetTest` covers the allowance
 sources, the refusals, the disabled cap, the plan check, the Class-change guard,
 and the capability status. Not enforced yet: an Attribute modifier for Skill
@@ -105,7 +112,9 @@ either.
 
 Contract 1.10 adds `CharacterCreationSession`, the Class and Skill creation
 session. It starts from a character and asks the Class decision with the core
-eligibility gate, then one Skill-rank decision per Skill while points remain.
+eligibility gate, then one Skill-rank decision per batch of up to 20 Skills while
+points remain. An answer may set any subset of the batch, and an empty answer
+leaves the batch unchanged.
 The session requires the Class decision even when the character already carries a
 Class from construction, so the choice is always recorded. Each accepted answer
 records a Contribution (c-class, c-skill-<id>) and raises the revision; a stale or
@@ -120,7 +129,7 @@ runs itself. A consumer saves and edits the `.gmrf` at each phase; core keeps no
 session file and needs no other state store. Not built: a text form of the
 receipt.
 
-`GameIO` is deliberately untouched in this slice. It will handle the saves that a
+`GameIO` now only serializes and loads a Game object (contract 1.27). It will handle the saves that a
 consumer starts. Clean it up only after core is clean.
 
 Contract 1.11 handles Skills that are not ranked. `Game.usesSkillRanks()` is the
@@ -138,8 +147,9 @@ Contract 1.12 connects the Game-level Skill-rank switch. `Game.usesSkillRanks()`
 reads the stored `systemConfig` flag `usesSkillRanks`, which defaults to true, and
 `setUsesSkillRanks(...)` writes it. When it is false, no Skill has ranks:
 `SkillPointBudget.hasSkillRanks()` is false, the cap is 1, the session offers
-Known / Not known, and every Class grant is known. A Skill with one rank is not a
-special case: when the Game allows ranks, `Skill.maxRanks` of 1 states that limit,
+Known / Not known, and every Class grant is known. An unranked Skill costs one
+point, so the allowance caps how many Skills a character knows. A Skill with one
+rank is not a special case: when the Game allows ranks, `Skill.maxRanks` of 1 states that limit,
 and a rank-based Game leaves `maxRanks` at 0 for an unlimited Skill.
 
 Contract 1.14 makes the budget the only owner of the per-Skill caps.
@@ -150,6 +160,98 @@ ranks gives every Skill cap 1. `GMRCharacter.validateSkillPoints` now delegates 
 `budget.validate(ranks)` call give the same answer.
 `SkillPointBudgetTest.budgetValidationAndCharacterValidationAgree` checks both paths
 for a Game without ranks and for a Skill with `maxRanks` of 1.
+
+Contract 1.16 batches the Skill decisions. `SKILL_BATCH_SIZE` is 20, and one
+decision offers every legal rank for up to 20 Skills. Option ids are
+`<skillId>|<rank>`, so one answer sets several Skills at once with one revision,
+and it may set none. `assignSkillRanks` builds the whole plan, validates it with
+the budget, then applies it, so a refused answer changes nothing. ORC's 1,151
+Skills now need 58 decisions instead of 1,151.
+
+Contract 1.18 gives the character one Skill map. `skills` holds Skill to rank and
+`skillSources` holds a text label: racial, background, class, or selected. Rank 0
+is not possession, so it is never stored, and a spend to rank 0 removes the Skill.
+A Race grants each id in its `racialSkills` array at rank 1, and a Class grants each
+Class and automatic Skill at rank 1, in a Game with ranks or without them. Core
+reads both grants itself; the consumer supplies no grant ranks, and a grant spends
+no points. The first rank of a granted Skill is free:
+`paidSkillRanks()` returns only the ranks bought with points, and the budget's
+`spent`, `validateSkillPoints`, and the Class-change check use it. A spend on a
+granted Skill keeps its grant label, and points cannot remove a grant. Points buy
+every rank after the free one, so a granted Skill raised to rank 2 costs 1 point.
+The receipt's `selectedSkillRanks` lists the character's total ranks. The four
+Skill getters are read-only views by label; there is no setter per label.
+Contract 1.23 makes two Skill calls and no more. `Game.setSkills(character,
+source, ranks)` gives Skills from one source for creation and for a change. The
+call lives on the Game, which owns the rules, and every other class and consumer
+calls it there. A given Skill is at
+least rank 1, a Skill already held keeps a higher rank and its label, and an
+unknown Skill is ignored. The `selected` source is refused there, because points
+buy those ranks. `spendSkillPoint(game, skillId, rank)` is the only way to spend,
+raise, lower, or remove a point-bought rank, and it keeps a grant's free rank. The
+session applies a whole answer by calling `spendSkillPoint` for each changed Skill,
+lowest rank first, so a refund frees points before a raise. Construction uses the
+same two calls. `setSkills(Map)`, `setSkills(Map, source)`, `setSkillSources`,
+`setRacialSkills`, `setBackgroundSkills`, `setClassSkills`, `setSelectedSkills`,
+`applySkillPlan`, and the public `applyClassGrants` are gone.
+Contract 1.22 closes two gaps. `Game.setSkills` refuses a lower rank or a rank above
+the cap with `IllegalArgumentException`, and `construct` turns that refusal into a
+diagnostic instead of a character. The session applies a whole answer by spending
+each changed Skill, lowest rank first, on a copy of the character; if any spend is
+refused, it puts the copy back and refuses the whole answer, so no partial plan
+stays. With the options Core offers, that refusal path is defensive: the plan check
+and the offered ranks should stop a refused spend first.
+
+Contract 1.24 makes the Game the program for Character Creation. Every Character
+Creation call a consumer needs now lives on the loaded Game: `createCharacter`,
+`setSkills`, `setCharacterClass`, `skillPointBudget`, `spendSkillPoint`, and
+`validateSkillPoints`. `GMRCharacter` keeps its data and read-only views and has no
+public method that takes a Game. It has package-private writers (`writeSkills`,
+`writeSkillRank`, `resetClassState`, `recordCharacterClass`, `applyClassGrants`) that
+only `Game` calls, and construction is a package-private static that only
+`Game.createCharacter` calls. Consumers hold the loaded Game and operate from it.
+The survey also found entry points outside this slice that still take a Game and
+belong on the loaded Game under the same rule: `CharacterCreationSession.start`,
+`AttributeGenerationSession.start`, `SkillPointBudget.of`, and the `GameIO`,
+`GameSaveIO`, and `SessionDocument` utilities. They keep working as they are. The
+migration order is a TODO item.
+
+Contract 1.25 makes `Game` the only way to change character state. Every setter on
+`GMRCharacter` is package-private, so only `Game` and the element class itself can
+call it. Consumers read through the public getters and change the character only
+through `Game.createCharacter`, `Game.setSkills`, `Game.setCharacterClass`,
+`Game.spendSkillPoint`, and the other Game calls. `CharacterFile` in the builder no
+longer has setter wrappers, and its legacy migration branch is gone: a `.gmrf`
+without a `character` object loads with an empty character. `new GMRCharacter()`
+still makes an empty character that a consumer cannot fill, and the builder needs
+it for auto save before a session starts.
+Contract 1.26 removes the legacy fields. `CharacterFile` now holds only its
+`character` object, with no deprecated `characterName`, `race`, `attributeScores`,
+Skill maps, or other old fields, and no `readObject`/`clearLegacyState` code.
+Contract 1.27 removed the `GameIO` migration hook and made `GameIO` only write and
+read a Game object. Contract 1.28 removed the remaining legacy fields and
+serialization-compatibility code in these classes:
+- `HPMethod`: the stale legacy field-name comment, `readObject`, and the
+  `calculateLegacyAverageGain` name (now `calculateAverageGain`).
+- `AttributeGenerationMethod`: `LEGACY_DICE_SUBSTITUTION_ID`, the mirroring of the
+  three dice-substitution fields into a synthetic `RollAdjustmentMethod`, all
+  sync helpers, and `readObject`. Dice substitution and roll adjustment methods are
+  now two separate models.
+- `Weapon` and `NaturalWeapon`: the legacy `setDamageRoll(String)` setter and the
+  raw `damageRoll` text field. Damage is only the dice fields (`damageDiceCount`,
+  `damageDiceSides`, `damageDiceModifier`, `setDamageDiceSpec`). The weapon editor
+  in `ApiRoutes` now parses simple `NdM+K` text into a `DiceSpec`.
+
+Still present in core: the per-class `cleanupOrphanedReferences` methods (now
+unused by `GameIO`), and the notation parsing in `Spell` and `Effect`.
+A Class change starts the Skill plan fresh. It clears the old Class Skills and every
+Skill that points bought, keeps Race and Background grants, and applies the new
+Class grants. It does not refund, move, or convert old points, and it never refuses
+a Class because the old plan was larger; the player spends the new allowance from
+zero.
+`CharacterFileRoundTripTest` in `gmrules-builder` writes a `.gmrf`, reads it back,
+and checks that a class-granted Skill raised to rank 2 keeps rank 2, its `class`
+label, and 1 paid point.
 
 Contract 1.15 is a cleanup of the same slice. The budget holds one cap map and no
 blanket Class or other cap fields; `skillCapFor(id)` is the only cap read.
@@ -195,6 +297,15 @@ interpretation of mechanical strings, flags, and booleans. The authoritative
 character is a Java object whose member arrays/collections contain actual Java
 objects for Skills, gear, modifiers, and other elements, identified and linked
 through stable IDs. Do not substitute a bag of IDs that consumers must interpret.
+
+**Rule: every consumer requires a loaded Game object, and relies on it.** A
+consumer loads the `.gmrf` Game, holds that Game, and asks it for every rules
+operation. It does not make a character, set a Class, give a Skill, spend a point,
+or decide a rule on its own. In core, each such call is a method on `Game`:
+`createCharacter`, `setSkills`, `setCharacterClass`, `skillPointBudget`,
+`spendSkillPoint`, and `validateSkillPoints`. Element objects hold data and
+package-private writers that only the Game calls. A consumer that has no loaded
+Game can do nothing.
 
 An operation such as `resolveAttack(attacker, defender)` receives character
 objects. This is an illustrative operation, not a finalized method signature.

@@ -45,7 +45,6 @@ public class HPMethod extends GameElement {
     private boolean poolIncludesAllClasses = true;
 
     // === ATTRIBUTE MODIFIER INTEGRATION ===
-    // Legacy field names are retained for Java serialization compatibility.
     private boolean appliesConstitutionModifier = false;
     private String hpModifierAttributeId = "";
     private String conModifierTiming = "perLevel";
@@ -580,7 +579,7 @@ public class HPMethod extends GameElement {
     public void setHpGainMethod(String hpGainMethod) {
         String safe = Objects.toString(hpGainMethod, "").trim().toLowerCase();
         if ("average".equals(safe)) {
-            fixedHPPerLevel = calculateLegacyAverageGain();
+            fixedHPPerLevel = calculateAverageGain();
         }
         this.hpGainMethod = normalizeHpGainMethod(safe);
     }
@@ -1384,7 +1383,7 @@ public class HPMethod extends GameElement {
         }
     }
 
-    private int calculateLegacyAverageGain() {
+    private int calculateAverageGain() {
         int sides = getHitDieSides();
         double average = sides > 0
             ? getHitDieCount() * ((sides + 1) / 2.0) + getHitDieModifier()
@@ -1399,23 +1398,4 @@ public class HPMethod extends GameElement {
         }
     }
 
-    private void readObject(java.io.ObjectInputStream stream) throws java.io.IOException, ClassNotFoundException {
-        stream.defaultReadObject();
-        hitDieCount = Math.max(1, hitDieCount);
-        hitDieSides = Math.max(0, hitDieSides);
-        if ("average".equals(Objects.toString(hpGainMethod, "").trim().toLowerCase())) {
-            fixedHPPerLevel = calculateLegacyAverageGain();
-        }
-        hpGainMethod = normalizeHpGainMethod(hpGainMethod);
-        attributeDerivationMode = normalizeAttributeDerivationMode(attributeDerivationMode);
-        attributeDerivedDirectAttributeId = Objects.toString(attributeDerivedDirectAttributeId, "").trim();
-        setAttributeDerivedTerms(attributeDerivedTerms);
-        setAttributeDerivedBaseValue(attributeDerivedBaseValue);
-        setAttributeDerivedDivisor(attributeDerivedDivisor);
-        attributeDerivedRoundingMethod = normalizeRoundingMethod(attributeDerivedRoundingMethod);
-        hpModifierAttributeId = Objects.toString(hpModifierAttributeId, "").trim();
-        if (!hpModifierAttributeId.isEmpty()) {
-            appliesConstitutionModifier = true;
-        }
-    }
 }

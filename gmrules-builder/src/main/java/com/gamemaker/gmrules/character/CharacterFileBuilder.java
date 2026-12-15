@@ -79,7 +79,7 @@ public class CharacterFileBuilder {
             .setDiceSubstitutionsUsed(safeDraft.getDiceSubstitutionsUsed())
             .setRollAdjustmentUses(safeDraft.getRollAdjustmentUses())
             .setRollAdjustmentResourceSpent(safeDraft.getRollAdjustmentResourceSpent());
-        GMRCharacter.ConstructionResult result = GMRCharacter.construct(safeGame, input);
+        GMRCharacter.ConstructionResult result = safeGame.createCharacter(input);
         if (!result.isSuccessful()) {
             throw new IllegalArgumentException(formatDiagnostics(result.getDiagnostics()));
         }

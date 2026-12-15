@@ -166,7 +166,7 @@ class ClassSelectionTest {
             .setCharacterClassId(fighter.getId())
             .setAttributeScores(scores(strength.getId(), 10));
 
-        GMRCharacter.ConstructionResult result = GMRCharacter.construct(game, input);
+        GMRCharacter.ConstructionResult result = game.createCharacter(input);
 
         assertFalse(result.isSuccessful());
         assertTrue(result.getDiagnostics().stream().anyMatch(diagnostic ->
@@ -185,7 +185,7 @@ class ClassSelectionTest {
             .setCharacterClassId(fighter.getId())
             .setAttributeScores(scores(strength.getId(), 15));
 
-        GMRCharacter.ConstructionResult result = GMRCharacter.construct(game, input);
+        GMRCharacter.ConstructionResult result = game.createCharacter(input);
 
         assertTrue(result.isSuccessful());
         assertEquals(fighter.getId(), result.getCharacter().getCharacterClass().getId());

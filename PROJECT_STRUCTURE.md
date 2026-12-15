@@ -336,11 +336,33 @@ GameSaveIO.java
 GMRCharacter.java
 ```
 
-`GMRCharacter.java` is the core-owned authoritative character model. It stores
+`Game.java` is the program a consumer loads. Every consumer requires a loaded
+Game object and relies on it. Character Creation calls live on it:
+`createCharacter`, `setSkills`, `setCharacterClass`, `skillPointBudget`,
+`spendSkillPoint`, and `validateSkillPoints`. Element classes hold data and
+package-private writers that only the Game calls.
+
+`CharacterFile` in the builder wraps one `GMRCharacter` and holds no other state.
+Contract 1.28 removed the remaining legacy fields and `readObject` methods in
+`HPMethod` and `AttributeGenerationMethod`, the synthetic `legacy-dice-substitution`
+roll adjustment, and the legacy `setDamageRoll(String)` setter and raw `damageRoll`
+field in `Weapon` and `NaturalWeapon`. Weapon damage is only its dice fields.
+`GMRCharacter.java` is the core-owned authoritative character model. Its setters are
+package-private, so `Game` is the only way to change character state; consumers read
+through public getters. It stores
 stable character/source identity and character-owned snapshots of the currently
 supported character elements and provisional values. Its construction boundary
 resolves stable definition IDs against a supplied `Game` and returns explicit
-diagnostics.
+diagnostics. One Skill map, `skills`, holds the rank of every Skill the character
+has, with a `skillSources` text label per Skill (racial, background, class,
+selected). Rank 0 means the character does not have the Skill and is never
+stored. Race and Class grants start at rank 1, and `paidSkillRanks()` holds only
+the ranks bought with points. `Game.setSkills(character, source, ranks)` is the one
+call that gives Skills, and `spendSkillPoint` is the one call that spends points; the four
+Skill getters are read-only views by label. `Game.setSkills` refuses a lower rank
+or a rank above the cap, and `GMRCharacter.writeSkills` is the package-private
+writer that only the Game calls. The session spends a whole answer on a copy and puts the copy
+back if any spend is refused, so a refused answer changes nothing.
 
 ### AtomicElements
 
@@ -428,7 +450,8 @@ GameMechanics/
 `-- SkillPointBudget.java
 
 CharacterCreationSession.java (in session/) asks the Class decision and one
-Skill-rank decision per Skill. Each accepted answer records a Contribution and
+Skill-rank decision per batch of up to 20 Skills. Each accepted answer records a
+Contribution and
 raises the revision. A finalised session issues a CreationReceipt.
 ```
 
@@ -443,10 +466,13 @@ character cannot enter with a Class whose Attribute requirement it fails.
 automatic Skills, weapon, armor, tool, and saving-throw proficiencies, and the
 resource amount for the level. `GMRCharacter.applyClassGrants(game, grants)` adds
 the granted Skills without lowering a draft rank, and sets the proficiencies and
-resources. `GMRCharacter.applyClass(game, classId)` checks the Class through
-`ClassSelection`, clears the old Class Skills, proficiencies, and resources, and
-applies the new grants, so a Class change leaves no stale grant. Construction
-applies the same grants for a supplied Class id.
+resources. `GMRCharacter.setCharacterClass(game, classId)` is the one call that
+gives a Class, for creation or a change. It checks the Class through
+`ClassSelection`, clears the old Class Skills and every Skill that points bought,
+clears the old proficiencies and resources, and applies the new grants, so a Class
+change starts the Skill plan fresh and leaves no stale grant or old point. It keeps
+Race and Background grants. Construction calls the same method for a supplied
+Class id, and no other public method sets a Class.
 
 `SkillPointBudget.of(game, character)` reads the allowance from the Game: the
 Class starting points and per-level points for `byClass`, or the LevelingMethod
@@ -456,8 +482,9 @@ other Skill rank caps from the declared formulas. `GMRCharacter.spendSkillPoint`
 checks the Skill, the cap, and the remaining points before it changes one rank; a
 refusal changes nothing. `GMRCharacter.validateSkillPoints` checks a whole plan.
 A Class change is refused when it breaks the current plan. When the Game gives Skills no
-ranks, the cap is 1, the session offers "Not known" and "Known", and a Class grant
-sets rank 1. A declared `maxRanks` caps a Skill either way. `Game.usesSkillRanks()` is the only rank
+ranks, the cap is 1 and the Skill costs one point, so the allowance caps the number
+of known Skills; the session offers "Not known" and "Known", and a Class grant sets
+rank 1. A declared `maxRanks` caps a Skill either way. `Game.usesSkillRanks()` is the only rank
 switch, over the stored `usesSkillRanks` system flag; false makes every Skill known
 or not known, and a one-rank Skill states that with `Skill.maxRanks`. `SkillPointBudget` builds one cap per
 Skill when it is created, and both the spend check and `validate` read it, so a
@@ -479,13 +506,11 @@ value, and blocks finalisation below the minimum spend. Both modes validate and
 record each answer as a `Contribution`. Any other type is refused with an
 explicit reason.
 
-`GameIO.characterRefusalReason(character, game)` and
-`GameIO.sessionRefusalReason(document, game)` check `RulesRevision` and return a
-clear refusal reason on a mismatch, or the empty string on a match.
-`GameIO.readSession(path, game, tape)` loads a saved session file, refuses a
-mismatched Game or Game version before resuming, and otherwise resumes it.
-`RulesRevisionLoadTest` covers the match and the refusals for a character and a
-session.
+`GameIO` only serializes and loads a Game object: `writeGame`, `writeGameSilent`,
+`readGame`, and `loadGame`. It does no orphan cleanup, no migration, no session
+load, and no compatibility check. Contract 1.27 removed `characterRefusalReason`,
+`sessionRefusalReason`, `readSession`, `renameGame`, the orphan-cleanup helpers,
+and `RulesRevisionLoadTest`, and removed the character import check in `ApiRoutes`.
 
 `session.document()` saves an open session as a versioned text document, and
 `AttributeGenerationSession.resume(game, tape, document)` rebuilds it, including
@@ -680,3 +705,6 @@ src/main/java/com/gamemaker/gmrules/character/CharacterFile.java
 ```
 
 Closed beta now keeps the web-side lightweight `.gmcf` draft flow for resume/save behavior and bridges finished downloads through `gmrules-builder/src/main/java/com/gamemaker/gmrules/character/CharacterFileIO.java`.
+`gmrules-builder/src/test/java/com/gamemaker/gmrules/character/CharacterFileRoundTripTest.java`
+writes a `.gmrf` and reads it back, both from a character and from a draft, and
+checks that a raised granted Skill keeps its rank and its point cost.

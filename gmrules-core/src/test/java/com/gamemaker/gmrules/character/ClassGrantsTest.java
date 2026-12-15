@@ -55,9 +55,7 @@ class ClassGrantsTest {
     }
 
     private static GMRCharacter character(Game game) {
-        GMRCharacter.ConstructionResult result = GMRCharacter.construct(
-            game,
-            new GMRCharacter.ConstructionInput()
+        GMRCharacter.ConstructionResult result = game.createCharacter(new GMRCharacter.ConstructionInput()
                 .setCharacterName("Grant Hero")
                 .setAttributeScores(scores(strengthId(game), 14))
         );
@@ -66,26 +64,27 @@ class ClassGrantsTest {
     }
 
     private static boolean grantsSkill(GMRCharacter character, String skillId) {
-        return character.getClassSkills().keySet().stream()
+        return character.getSkills().keySet().stream()
             .anyMatch(skill -> skill.getId().equals(skillId));
     }
 
     @Test
     void applyClassAddsClassAndAutomaticSkills() {
         Game game = game();
+        game.setUsesSkillRanks(false);
         CharacterClass rogue = characterClass(game, "Rogue");
         rogue.<String>getArray("classSkills").add(skillId(game, "Stealth"));
         rogue.<String>getArray("classSkills").add(skillId(game, "Athletics"));
         rogue.<String>getArray("automaticSkills").add(skillId(game, "Perception"));
         GMRCharacter hero = character(game);
 
-        hero.applyClass(game, rogue.getId());
+        game.setCharacterClass(hero, rogue.getId());
 
         assertEquals(3, hero.getClassSkills().size());
         assertTrue(grantsSkill(hero, skillId(game, "Stealth")));
         assertTrue(grantsSkill(hero, skillId(game, "Athletics")));
         assertTrue(grantsSkill(hero, skillId(game, "Perception")));
-        assertTrue(hero.getClassSkills().values().stream().allMatch(rank -> rank == 0));
+        assertTrue(hero.getClassSkills().values().stream().allMatch(rank -> rank == 1));
         assertEquals(rogue.getId(), hero.getCharacterClass().getId());
         assertEquals(1, hero.getClassLevel());
     }
@@ -100,7 +99,7 @@ class ClassGrantsTest {
         sage.<String>getArray("automaticSkills").add(lore.getId());
         GMRCharacter hero = character(game);
 
-        hero.applyClass(game, sage.getId());
+        game.setCharacterClass(hero, sage.getId());
 
         Map.Entry<Skill, Integer> granted = hero.getClassSkills().entrySet().stream()
             .filter(entry -> entry.getKey().getId().equals(lore.getId()))
@@ -117,7 +116,7 @@ class ClassGrantsTest {
         rogue.<String>getArray("classSkills").add(skillId(game, "Stealth"));
         GMRCharacter hero = character(game);
 
-        hero.applyClass(game, rogue.getId());
+        game.setCharacterClass(hero, rogue.getId());
 
         assertTrue(hero.getClassSkills().values().stream().allMatch(rank -> rank == 1));
     }
@@ -138,7 +137,7 @@ class ClassGrantsTest {
         fighter.setResourcesPerLevel(resources);
         GMRCharacter hero = character(game);
 
-        hero.applyClass(game, fighter.getId());
+        game.setCharacterClass(hero, fighter.getId());
 
         assertEquals(List.of("weapon-sword"), hero.getWeaponProficiencyIds());
         assertEquals(List.of("armor-chain"), hero.getArmorProficiencyIds());
@@ -150,6 +149,7 @@ class ClassGrantsTest {
     @Test
     void changingClassReplacesTheOldGrants() {
         Game game = game();
+        game.setUsesSkillRanks(false);
         CharacterClass rogue = characterClass(game, "Rogue");
         rogue.<String>getArray("classSkills").add(skillId(game, "Stealth"));
         rogue.<String>getArray("weaponProficiencies").add("weapon-dagger");
@@ -165,10 +165,10 @@ class ClassGrantsTest {
         fighter.setResourcesPerLevel(fighterResources);
 
         GMRCharacter hero = character(game);
-        hero.applyClass(game, rogue.getId());
+        game.setCharacterClass(hero, rogue.getId());
         assertTrue(grantsSkill(hero, skillId(game, "Stealth")));
 
-        hero.applyClass(game, fighter.getId());
+        game.setCharacterClass(hero, fighter.getId());
 
         assertFalse(grantsSkill(hero, skillId(game, "Stealth")));
         assertTrue(grantsSkill(hero, skillId(game, "Athletics")));
@@ -180,16 +180,17 @@ class ClassGrantsTest {
     @Test
     void refusedClassLeavesTheOldGrantsInPlace() {
         Game game = game();
+        game.setUsesSkillRanks(false);
         CharacterClass rogue = characterClass(game, "Rogue");
         rogue.<String>getArray("classSkills").add(skillId(game, "Stealth"));
         CharacterClass locked = characterClass(game, "Locked");
         locked.addRequiredAttributeScore(strengthId(game), 18);
 
         GMRCharacter hero = character(game);
-        hero.applyClass(game, rogue.getId());
+        game.setCharacterClass(hero, rogue.getId());
 
         IllegalStateException error = assertThrows(IllegalStateException.class,
-            () -> hero.applyClass(game, locked.getId()));
+            () -> game.setCharacterClass(hero, locked.getId()));
 
         assertTrue(error.getMessage().contains("attributeMinimum"));
         assertEquals(rogue.getId(), hero.getCharacterClass().getId());
@@ -202,7 +203,7 @@ class ClassGrantsTest {
         GMRCharacter hero = character(game);
 
         IllegalStateException error = assertThrows(IllegalStateException.class,
-            () -> hero.applyClass(game, "missing-class"));
+            () -> game.setCharacterClass(hero, "missing-class"));
 
         assertTrue(error.getMessage().contains("classNotFound"));
     }
@@ -217,9 +218,7 @@ class ClassGrantsTest {
         Map<String, Integer> ranks = new LinkedHashMap<>();
         ranks.put(skillId(game, "Stealth"), 2);
 
-        GMRCharacter.ConstructionResult result = GMRCharacter.construct(
-            game,
-            new GMRCharacter.ConstructionInput()
+        GMRCharacter.ConstructionResult result = game.createCharacter(new GMRCharacter.ConstructionInput()
                 .setCharacterName("Draft Hero")
                 .setCharacterClassId(rogue.getId())
                 .setAttributeScores(scores(strengthId(game), 14))

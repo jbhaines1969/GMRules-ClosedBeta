@@ -60,6 +60,15 @@ public final class GMRCharacter implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
+    /** Source label for a Skill the Race gave. */
+    public static final String SKILL_SOURCE_RACIAL = "racial";
+    /** Source label for a Skill the Background gave. */
+    public static final String SKILL_SOURCE_BACKGROUND = "background";
+    /** Source label for a Skill the Class gave. */
+    public static final String SKILL_SOURCE_CLASS = "class";
+    /** Source label for a Skill the creation spent points on. */
+    public static final String SKILL_SOURCE_SELECTED = "selected";
+
     private String id = UUID.randomUUID().toString();
     private String name = "";
     private String sourceGameId = "";
@@ -77,11 +86,9 @@ public final class GMRCharacter implements Serializable {
     private CharacterClass characterClass = new CharacterClass("");
     private boolean characterClassSelected = false;
     private Map<Attribute, Integer> attributeScores = new LinkedHashMap<>();
-    private Map<Skill, Integer> racialSkills = new LinkedHashMap<>();
+    private Map<Skill, Integer> skills = new LinkedHashMap<>();
+    private Map<Skill, String> skillSources = new LinkedHashMap<>();
     private List<String> racialTraitNames = new ArrayList<>();
-    private Map<Skill, Integer> backgroundSkills = new LinkedHashMap<>();
-    private Map<Skill, Integer> classSkills = new LinkedHashMap<>();
-    private Map<Skill, Integer> selectedSkills = new LinkedHashMap<>();
     private List<Spell> selectedSpells = new ArrayList<>();
     private List<Weapon> selectedWeapons = new ArrayList<>();
     private List<Armor> selectedArmor = new ArrayList<>();
@@ -107,7 +114,7 @@ public final class GMRCharacter implements Serializable {
         copyFrom(Objects.requireNonNullElseGet(source, GMRCharacter::new));
     }
 
-    public static ConstructionResult construct(Game game, ConstructionInput input) {
+    static ConstructionResult construct(Game game, ConstructionInput input) {
         Game safeGame = Objects.requireNonNullElseGet(game, () -> new Game(""));
         ConstructionInput safeInput = Objects.requireNonNullElseGet(input, ConstructionInput::new);
         ArrayList<Diagnostic> diagnostics = new ArrayList<>();
@@ -261,16 +268,49 @@ public final class GMRCharacter implements Serializable {
         character.setRace(resolvedRace, !safeInput.raceId.isEmpty());
         character.setHeritage(resolvedHeritage, !safeInput.heritageId.isEmpty());
         character.setBackground(resolvedBackground, !safeInput.backgroundId.isEmpty());
-        character.setCharacterClass(resolvedClass, !safeInput.characterClassId.isEmpty());
         character.setAttributeScores(resolvedAttributes);
-        character.setRacialSkills(resolvedRacialSkills);
-        character.setRacialTraitNames(safeInput.racialTraitNames);
-        character.setBackgroundSkills(resolvedBackgroundSkills);
-        character.setClassSkills(resolvedClassSkills);
         if (resolvedClass != null && !safeInput.characterClassId.isEmpty()) {
-            character.applyClassGrants(safeGame, ClassGrants.of(resolvedClass, 1));
+            safeGame.setCharacterClass(character, resolvedClass.getId());
         }
-        character.setSelectedSkills(resolvedSelectedSkills);
+        Map<Skill, Integer> raceGrants = new LinkedHashMap<>();
+        if (resolvedRace != null) {
+            for (String skillId : resolvedRace.<String>getArray("racialSkills")) {
+                Skill granted = findSkill(safeGame, skillId);
+                if (granted != null) {
+                    raceGrants.put(granted, 1);
+                }
+            }
+        }
+        try {
+            safeGame.setSkills(character, SKILL_SOURCE_RACIAL, raceGrants);
+            safeGame.setSkills(character, SKILL_SOURCE_RACIAL, resolvedRacialSkills);
+            character.setRacialTraitNames(safeInput.racialTraitNames);
+            safeGame.setSkills(character, SKILL_SOURCE_BACKGROUND, resolvedBackgroundSkills);
+            safeGame.setSkills(character, SKILL_SOURCE_CLASS, resolvedClassSkills);
+        } catch (IllegalArgumentException error) {
+            diagnostics.add(new Diagnostic(
+                DiagnosticCode.INVALID_SELECTION,
+                "skills",
+                "",
+                Skill.class.getName(),
+                Skill.class.getName(),
+                error.getMessage()
+            ));
+        }
+        for (Map.Entry<Skill, Integer> entry : positiveRanks(resolvedSelectedSkills).entrySet()) {
+            SkillPointBudget.Outcome spend = safeGame.spendSkillPoint(
+                character, entry.getKey().getId(), entry.getValue());
+            if (!spend.accepted()) {
+                diagnostics.add(new Diagnostic(
+                    DiagnosticCode.INVALID_SELECTION,
+                    "selectedSkills",
+                    entry.getKey().getId(),
+                    Skill.class.getName(),
+                    Skill.class.getName(),
+                    spend.message()
+                ));
+            }
+        }
         character.setSelectedSpells(resolvedSpells);
         character.setSelectedWeapons(resolvedWeapons);
         character.setSelectedArmor(resolvedArmor);
@@ -281,14 +321,14 @@ public final class GMRCharacter implements Serializable {
         character.setDiceSubstitutionsUsed(safeInput.diceSubstitutionsUsed);
         character.setRollAdjustmentUses(safeInput.rollAdjustmentUses);
         character.setRollAdjustmentResourceSpent(safeInput.rollAdjustmentResourceSpent);
-        return new ConstructionResult(character, List.of());
+        return new ConstructionResult(character, diagnostics);
     }
 
     public String getId() {
         return id;
     }
 
-    public void setId(String id) {
+    void setId(String id) {
         String safeId = Objects.toString(id, "").trim();
         this.id = safeId.isEmpty() ? UUID.randomUUID().toString() : safeId;
     }
@@ -297,24 +337,24 @@ public final class GMRCharacter implements Serializable {
         return name;
     }
 
-    public void setName(String name) {
+    void setName(String name) {
         this.name = Objects.toString(name, "").trim();
     }
 
     public String getSourceGameId() { return sourceGameId; }
-    public void setSourceGameId(String value) { sourceGameId = Objects.toString(value, "").trim(); }
+    void setSourceGameId(String value) { sourceGameId = Objects.toString(value, "").trim(); }
     public String getSourceGameHash() { return sourceGameHash; }
-    public void setSourceGameHash(String value) { sourceGameHash = Objects.toString(value, "").trim(); }
+    void setSourceGameHash(String value) { sourceGameHash = Objects.toString(value, "").trim(); }
     public String getSourceGameName() { return sourceGameName; }
-    public void setSourceGameName(String value) { sourceGameName = Objects.toString(value, "").trim(); }
+    void setSourceGameName(String value) { sourceGameName = Objects.toString(value, "").trim(); }
     public String getSourceGameVersion() { return sourceGameVersion; }
-    public void setSourceGameVersion(String value) { sourceGameVersion = Objects.toString(value, "").trim(); }
+    void setSourceGameVersion(String value) { sourceGameVersion = Objects.toString(value, "").trim(); }
 
     public Map<String, String> getRuleModeSelections() {
         return Collections.unmodifiableMap(ruleModeSelections);
     }
 
-    public void setRuleModeSelections(Map<String, String> values) {
+    void setRuleModeSelections(Map<String, String> values) {
         ruleModeSelections = copyStringMap(values, false);
     }
 
@@ -322,86 +362,124 @@ public final class GMRCharacter implements Serializable {
         return Collections.unmodifiableMap(categoryPointSlotAssignments);
     }
 
-    public void setCategoryPointSlotAssignments(Map<String, String> values) {
+    void setCategoryPointSlotAssignments(Map<String, String> values) {
         categoryPointSlotAssignments = copyStringMap(values, true);
     }
 
     public boolean hasRace() { return raceSelected; }
     public Race getRace() { return race; }
-    public void setRace(Race value) { setRace(value, hasMeaningfulElement(value)); }
-    public void setRace(Race value, boolean selected) {
+    void setRace(Race value) { setRace(value, hasMeaningfulElement(value)); }
+    void setRace(Race value, boolean selected) {
         race = snapshot(Objects.requireNonNullElseGet(value, () -> new Race("")));
         raceSelected = selected;
     }
 
     public boolean hasHeritage() { return heritageSelected; }
     public Heritage getHeritage() { return heritage; }
-    public void setHeritage(Heritage value) { setHeritage(value, hasMeaningfulElement(value)); }
-    public void setHeritage(Heritage value, boolean selected) {
+    void setHeritage(Heritage value) { setHeritage(value, hasMeaningfulElement(value)); }
+    void setHeritage(Heritage value, boolean selected) {
         heritage = snapshot(Objects.requireNonNullElseGet(value, () -> new Heritage("")));
         heritageSelected = selected;
     }
 
     public boolean hasBackground() { return backgroundSelected; }
     public Background getBackground() { return background; }
-    public void setBackground(Background value) { setBackground(value, hasMeaningfulElement(value)); }
-    public void setBackground(Background value, boolean selected) {
+    void setBackground(Background value) { setBackground(value, hasMeaningfulElement(value)); }
+    void setBackground(Background value, boolean selected) {
         background = snapshot(Objects.requireNonNullElseGet(value, () -> new Background("")));
         backgroundSelected = selected;
     }
 
     public boolean hasCharacterClass() { return characterClassSelected; }
     public CharacterClass getCharacterClass() { return characterClass; }
-    public void setCharacterClass(CharacterClass value) { setCharacterClass(value, hasMeaningfulElement(value)); }
-    public void setCharacterClass(CharacterClass value, boolean selected) {
-        characterClass = snapshot(Objects.requireNonNullElseGet(value, () -> new CharacterClass("")));
-        characterClassSelected = selected;
+    public Map<Attribute, Integer> getAttributeScores() { return Collections.unmodifiableMap(attributeScores); }
+    void setAttributeScores(Map<Attribute, Integer> values) { attributeScores = snapshotMap(values, false); }
+    /** Every Skill the character has, with its rank. The one authoritative map. */
+    public Map<Skill, Integer> getSkills() { return Collections.unmodifiableMap(skills); }
+
+    /** The acquisition label for each Skill. A label only; it changes no rule. */
+    public Map<Skill, String> getSkillSources() { return Collections.unmodifiableMap(skillSources); }
+
+    /** The rank the character has in one Skill, or 0. */
+    public int skillRank(Skill skill) {
+        return Math.max(0, Objects.requireNonNullElse(skills.get(skill), 0));
     }
 
-    public Map<Attribute, Integer> getAttributeScores() { return Collections.unmodifiableMap(attributeScores); }
-    public void setAttributeScores(Map<Attribute, Integer> values) { attributeScores = snapshotMap(values, false); }
-    public Map<Skill, Integer> getRacialSkills() { return Collections.unmodifiableMap(racialSkills); }
-    public void setRacialSkills(Map<Skill, Integer> values) { racialSkills = snapshotMap(values, true); }
+    /** How the character got one Skill, or an empty string. */
+    public String skillSource(Skill skill) {
+        return Objects.toString(skillSources.get(skill), "");
+    }
+
+    /** The free rank a grant gives this Skill, or 0. */
+    public int grantedRank(Skill skill) {
+        return isGrantSource(skillSource(skill)) && skillRank(skill) > 0 ? 1 : 0;
+    }
+
+    /** The ranks the character bought with points, after the free grant rank. */
+    public Map<Skill, Integer> paidSkillRanks() {
+        LinkedHashMap<Skill, Integer> paid = new LinkedHashMap<>();
+        for (Map.Entry<Skill, Integer> entry : skills.entrySet()) {
+            int bought = entry.getValue() - grantedRank(entry.getKey());
+            if (bought > 0) {
+                paid.put(entry.getKey(), bought);
+            }
+        }
+        return Collections.unmodifiableMap(paid);
+    }
+
+    /**
+     * Writes validated Skill ranks from one source.
+     *
+     * <p>{@link Game#setSkills} is the only caller. It checks the source, the cap,
+     * and the current rank first.</p>
+     */
+    void writeSkills(String source, Map<Skill, Integer> values) {
+        String label = normaliseSkillSource(source);
+        for (Map.Entry<Skill, Integer> entry : positiveRanks(values).entrySet()) {
+            skills.put(entry.getKey(), entry.getValue());
+            skillSources.putIfAbsent(entry.getKey(), label);
+        }
+    }
+
     public List<String> getRacialTraitNames() { return Collections.unmodifiableList(racialTraitNames); }
-    public void setRacialTraitNames(List<String> values) { racialTraitNames = copyStrings(values); }
-    public Map<Skill, Integer> getBackgroundSkills() { return Collections.unmodifiableMap(backgroundSkills); }
-    public void setBackgroundSkills(Map<Skill, Integer> values) { backgroundSkills = snapshotMap(values, true); }
-    public Map<Skill, Integer> getClassSkills() { return Collections.unmodifiableMap(classSkills); }
-    public void setClassSkills(Map<Skill, Integer> values) { classSkills = snapshotMap(values, true); }
-    public Map<Skill, Integer> getSelectedSkills() { return Collections.unmodifiableMap(selectedSkills); }
-    public void setSelectedSkills(Map<Skill, Integer> values) { selectedSkills = snapshotMap(values, true); }
+    void setRacialTraitNames(List<String> values) { racialTraitNames = copyStrings(values); }
+
+    public Map<Skill, Integer> getRacialSkills() { return skillsWithSource(SKILL_SOURCE_RACIAL); }
+    public Map<Skill, Integer> getBackgroundSkills() { return skillsWithSource(SKILL_SOURCE_BACKGROUND); }
+    public Map<Skill, Integer> getClassSkills() { return skillsWithSource(SKILL_SOURCE_CLASS); }
+    public Map<Skill, Integer> getSelectedSkills() { return skillsWithSource(SKILL_SOURCE_SELECTED); }
     public List<Spell> getSelectedSpells() { return Collections.unmodifiableList(selectedSpells); }
-    public void setSelectedSpells(List<Spell> values) { selectedSpells = snapshotList(values); }
+    void setSelectedSpells(List<Spell> values) { selectedSpells = snapshotList(values); }
     public List<Weapon> getSelectedWeapons() { return Collections.unmodifiableList(selectedWeapons); }
-    public void setSelectedWeapons(List<Weapon> values) { selectedWeapons = snapshotList(values); }
+    void setSelectedWeapons(List<Weapon> values) { selectedWeapons = snapshotList(values); }
     public List<Armor> getSelectedArmor() { return Collections.unmodifiableList(selectedArmor); }
-    public void setSelectedArmor(List<Armor> values) { selectedArmor = snapshotList(values); }
+    void setSelectedArmor(List<Armor> values) { selectedArmor = snapshotList(values); }
     public List<Equipment> getSelectedEquipment() { return Collections.unmodifiableList(selectedEquipment); }
-    public void setSelectedEquipment(List<Equipment> values) { selectedEquipment = snapshotList(values); }
+    void setSelectedEquipment(List<Equipment> values) { selectedEquipment = snapshotList(values); }
     public int getStartingMoneyAmount() { return Math.max(0, startingMoneyAmount); }
-    public void setStartingMoneyAmount(int value) { startingMoneyAmount = Math.max(0, value); }
+    void setStartingMoneyAmount(int value) { startingMoneyAmount = Math.max(0, value); }
     public boolean hasStartingMoneyCurrency() { return startingMoneyCurrencySelected; }
     public Currency getStartingMoneyCurrency() { return startingMoneyCurrency; }
-    public void setStartingMoneyCurrency(Currency value) { setStartingMoneyCurrency(value, hasMeaningfulElement(value)); }
-    public void setStartingMoneyCurrency(Currency value, boolean selected) {
+    void setStartingMoneyCurrency(Currency value) { setStartingMoneyCurrency(value, hasMeaningfulElement(value)); }
+    void setStartingMoneyCurrency(Currency value, boolean selected) {
         startingMoneyCurrency = snapshot(Objects.requireNonNullElseGet(value, () -> new Currency("")));
         startingMoneyCurrencySelected = selected;
     }
     public int getResolvedArmorClass() { return Math.max(0, resolvedArmorClass); }
-    public void setResolvedArmorClass(int value) { resolvedArmorClass = Math.max(0, value); }
+    void setResolvedArmorClass(int value) { resolvedArmorClass = Math.max(0, value); }
     public int getDiceSubstitutionsUsed() { return Math.max(0, diceSubstitutionsUsed); }
-    public void setDiceSubstitutionsUsed(int value) { diceSubstitutionsUsed = Math.max(0, value); }
+    void setDiceSubstitutionsUsed(int value) { diceSubstitutionsUsed = Math.max(0, value); }
     public Map<String, Integer> getRollAdjustmentUses() { return Collections.unmodifiableMap(rollAdjustmentUses); }
-    public void setRollAdjustmentUses(Map<String, Integer> values) { rollAdjustmentUses = copyNonNegativeMap(values); }
+    void setRollAdjustmentUses(Map<String, Integer> values) { rollAdjustmentUses = copyNonNegativeMap(values); }
     public Map<String, Integer> getRollAdjustmentResourceSpent() {
         return Collections.unmodifiableMap(rollAdjustmentResourceSpent);
     }
-    public void setRollAdjustmentResourceSpent(Map<String, Integer> values) {
+    void setRollAdjustmentResourceSpent(Map<String, Integer> values) {
         rollAdjustmentResourceSpent = copyNonNegativeMap(values);
     }
 
     public int getClassLevel() { return Math.max(1, classLevel); }
-    public void setClassLevel(int value) { classLevel = Math.max(1, value); }
+    void setClassLevel(int value) { classLevel = Math.max(1, value); }
     public List<String> getWeaponProficiencyIds() { return List.copyOf(weaponProficiencyIds); }
     public List<String> getArmorProficiencyIds() { return List.copyOf(armorProficiencyIds); }
     public List<String> getToolProficiencyIds() { return List.copyOf(toolProficiencyIds); }
@@ -410,85 +488,51 @@ public final class GMRCharacter implements Serializable {
         return Collections.unmodifiableMap(classResourceAmounts);
     }
 
-    /**
-     * Sets a new Character Class and replaces everything the old Class granted.
-     *
-     * <p>Core checks the Class against the current Attribute scores, then clears
-     * the old Class Skills, proficiencies, and resources before it applies the new
-     * grants. A refused Class leaves the character unchanged.</p>
-     *
-     * @throws IllegalStateException when the Class is unknown or ineligible
-     */
-    public void applyClass(Game game, String classId) {
-        Game safeGame = Objects.requireNonNullElseGet(game, () -> new Game(""));
-        ClassSelection.Result selection = safeGame.selectClass(classId, attributeScoresAsIds());
-        if (!selection.isEligible()) {
-            throw new IllegalStateException(
-                "The Class is not available: " + selection.getReason() + "."
-            );
-        }
-        CharacterClass resolved = safeGame
-            .getElementRegistry(ElementRegistryKey.CHARACTER_CLASSES)
-            .getById(selection.getClassId());
-        if (resolved == null
-            || !Objects.toString(resolved.getId(), "").equals(selection.getClassId())) {
-            throw new IllegalStateException(
-                "The Class " + selection.getClassId() + " is not available."
-            );
-        }
-        SkillPointBudget.Outcome plan = SkillPointBudget
-            .of(safeGame, this, resolved)
-            .validate(selectedSkillRanksAsIds());
-        if (!plan.accepted()) {
-            throw new IllegalStateException(
-                "The Class change breaks the Skill-point plan: " + plan.message()
-            );
-        }
-        classSkills = new LinkedHashMap<>();
+    /** Clears what the old Class gave and every Skill that points bought. */
+    void resetClassState() {
+        removeSkillsWithSource(SKILL_SOURCE_CLASS);
+        removeSkillsWithSource(SKILL_SOURCE_SELECTED);
         weaponProficiencyIds = new ArrayList<>();
         armorProficiencyIds = new ArrayList<>();
         toolProficiencyIds = new ArrayList<>();
         savingThrowProficiencyIds = new ArrayList<>();
         classResourceAmounts = new LinkedHashMap<>();
-        setCharacterClass(resolved, true);
-        applyClassGrants(safeGame, ClassGrants.of(resolved, classLevel));
+    }
+
+    /** Records the Class. Game.setCharacterClass is the only caller. */
+    void recordCharacterClass(CharacterClass value, boolean selected) {
+        characterClass = snapshot(Objects.requireNonNullElseGet(value, () -> new CharacterClass("")));
+        characterClassSelected = selected;
     }
 
     /**
      * Adds the grants a Class gives. Existing Skill ranks stay as they are, so a
-     * draft rank is never lowered by a granted Skill. A Skill without ranks in this
-     * Game is granted as known (rank 1); a ranked Skill is listed at rank 0.
+     * draft rank is never lowered by a granted Skill. A granted Skill starts at rank
+     * 1 in a Game with ranks or without them.
      */
-    public void applyClassGrants(Game game, ClassGrants grants) {
+    void applyClassGrants(Game game, ClassGrants grants) {
         ClassGrants safeGrants = Objects.requireNonNullElseGet(grants, () -> ClassGrants.of(null, 1));
         Game safeGame = Objects.requireNonNullElseGet(game, () -> new Game(""));
-        Map<String, Skill> skills = new LinkedHashMap<>();
+        Map<String, Skill> skillsById = new LinkedHashMap<>();
         for (Skill skill : safeGame.getElementRegistry(ElementRegistryKey.SKILLS).getAllReadOnly()) {
-            skills.put(Objects.toString(skill.getId(), ""), skill);
+            skillsById.put(Objects.toString(skill.getId(), ""), skill);
         }
         List<String> granted = new ArrayList<>(safeGrants.classSkillIds());
         granted.addAll(safeGrants.automaticSkillIds());
+        LinkedHashMap<Skill, Integer> grantedRanks = new LinkedHashMap<>();
         for (String skillId : granted) {
-            Skill skill = skills.get(skillId);
-            if (skill != null && !hasSkillGrant(classSkills, skillId)) {
-                classSkills.put(skill, safeGame.usesSkillRanks() ? 0 : 1);
+            Skill skill = skillsById.get(skillId);
+            if (skill != null) {
+                grantedRanks.put(skill, 1);
             }
         }
+        game.setSkills(this, SKILL_SOURCE_CLASS, grantedRanks);
         weaponProficiencyIds = new ArrayList<>(safeGrants.weaponProficiencyIds());
         armorProficiencyIds = new ArrayList<>(safeGrants.armorProficiencyIds());
         toolProficiencyIds = new ArrayList<>(safeGrants.toolProficiencyIds());
         savingThrowProficiencyIds = new ArrayList<>(safeGrants.savingThrowProficiencyIds());
         classResourceAmounts = new LinkedHashMap<>(safeGrants.resourceAmounts());
         classLevel = safeGrants.level();
-    }
-
-    private static boolean hasSkillGrant(Map<Skill, Integer> skills, String skillId) {
-        for (Skill skill : skills.keySet()) {
-            if (Objects.toString(skill.getId(), "").equals(skillId)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     /** The Attribute scores keyed by Attribute id, for core gates. */
@@ -500,95 +544,90 @@ public final class GMRCharacter implements Serializable {
         return scores;
     }
 
-    /** The Skill-point budget the Game declares for this character. */
-    public SkillPointBudget skillPointBudget(Game game) {
-        return SkillPointBudget.of(game, this);
-    }
-
     /**
-     * Sets one selected Skill rank, or refuses the change.
+     * Writes one Skill rank after the Game checked it.
      *
-     * <p>Core checks the Skill, the rank cap, and the remaining points first. A
-     * refusal changes nothing.</p>
+     * <p>{@link Game#spendSkillPoint} is the only caller.</p>
      */
-    public SkillPointBudget.Outcome spendSkillPoint(Game game, String skillId, int targetRank) {
-        Game safeGame = Objects.requireNonNullElseGet(game, () -> new Game(""));
-        String safeId = Objects.toString(skillId, "").trim();
-        SkillPointBudget budget = skillPointBudget(safeGame);
-        Skill skill = null;
-        for (Skill candidate : safeGame.getElementRegistry(ElementRegistryKey.SKILLS).getAllReadOnly()) {
-            if (Objects.toString(candidate.getId(), "").equals(safeId)) {
-                skill = candidate;
-                break;
-            }
+    void writeSkillRank(Skill skill, int targetRank) {
+        if (targetRank <= 0) {
+            skills.remove(skill);
+            skillSources.remove(skill);
+            return;
         }
-        if (skill == null) {
-            return new SkillPointBudget.Outcome(
-                false,
-                SkillPointBudget.REASON_UNKNOWN_SKILL,
-                safeId,
-                targetRank,
-                budget.remaining(),
-                "The Game has no Skill " + safeId + "."
-            );
+        boolean known = skills.containsKey(skill);
+        skills.put(skill, targetRank);
+        if (!known) {
+            skillSources.put(skill, SKILL_SOURCE_SELECTED);
         }
-        if (targetRank < 0) {
-            return new SkillPointBudget.Outcome(
-                false,
-                SkillPointBudget.REASON_ILLEGAL_RANK,
-                safeId,
-                targetRank,
-                budget.remaining(),
-                "A Skill rank cannot be negative."
-            );
-        }
-        int current = Math.max(0, Objects.requireNonNullElse(selectedSkills.get(skill), 0));
-        int cost = Math.max(0, targetRank - current);
-        int cap = budget.skillCapFor(skill);
-        if (cap > 0 && targetRank > cap) {
-            return new SkillPointBudget.Outcome(
-                false,
-                SkillPointBudget.REASON_RANK_CAP,
-                safeId,
-                targetRank,
-                budget.remaining(),
-                "The Skill may reach rank " + cap + "; the answer asks for " + targetRank + "."
-            );
-        }
-        if (cost > budget.remaining()) {
-            return new SkillPointBudget.Outcome(
-                false,
-                SkillPointBudget.REASON_BUDGET_EXCEEDED,
-                safeId,
-                targetRank,
-                budget.remaining(),
-                "The spend needs " + cost + " points and " + budget.remaining() + " remain."
-            );
-        }
-        LinkedHashMap<Skill, Integer> plan = new LinkedHashMap<>(selectedSkills);
-        plan.put(skill, targetRank);
-        selectedSkills = plan;
-        return new SkillPointBudget.Outcome(
-            true,
-            SkillPointBudget.REASON_NONE,
-            safeId,
-            targetRank,
-            budget.remaining() - cost,
-            ""
-        );
     }
 
-    /** Checks the current selected ranks against the Game's Skill-point rules. */
-    public SkillPointBudget.Outcome validateSkillPoints(Game game) {
-        return skillPointBudget(game).validate(selectedSkillRanksAsIds());
-    }
-
-    private Map<String, Integer> selectedSkillRanksAsIds() {
+    /** The point-bought ranks by Skill id. */
+    public Map<String, Integer> paidSkillRanksAsIds() {
         LinkedHashMap<String, Integer> ranks = new LinkedHashMap<>();
-        for (Map.Entry<Skill, Integer> entry : selectedSkills.entrySet()) {
+        for (Map.Entry<Skill, Integer> entry : paidSkillRanks().entrySet()) {
             ranks.put(entry.getKey().getId(), entry.getValue());
         }
         return ranks;
+    }
+
+    private static boolean isGrantSource(String source) {
+        return SKILL_SOURCE_RACIAL.equals(source)
+            || SKILL_SOURCE_BACKGROUND.equals(source)
+            || SKILL_SOURCE_CLASS.equals(source);
+    }
+
+    private static Skill findSkill(Game game, String skillId) {
+        String safeId = Objects.toString(skillId, "").trim();
+        if (safeId.isEmpty()) {
+            return null;
+        }
+        for (Skill skill : game.getElementRegistry(ElementRegistryKey.SKILLS).getAllReadOnly()) {
+            if (safeId.equals(Objects.toString(skill.getId(), ""))) {
+                return skill;
+            }
+        }
+        return null;
+    }
+
+    private static Map<Skill, Integer> positiveRanks(Map<Skill, Integer> values) {
+        LinkedHashMap<Skill, Integer> ranks = new LinkedHashMap<>();
+        for (Map.Entry<Skill, Integer> entry
+            : Objects.requireNonNullElse(values, Map.<Skill, Integer>of()).entrySet()) {
+            int rank = Objects.requireNonNullElse(entry.getValue(), 0);
+            if (entry.getKey() != null && rank > 0) {
+                ranks.put(entry.getKey(), rank);
+            }
+        }
+        return ranks;
+    }
+
+    private Map<Skill, Integer> skillsWithSource(String source) {
+        LinkedHashMap<Skill, Integer> view = new LinkedHashMap<>();
+        for (Map.Entry<Skill, Integer> entry : skills.entrySet()) {
+            if (source.equals(skillSources.get(entry.getKey()))) {
+                view.put(entry.getKey(), entry.getValue());
+            }
+        }
+        return Collections.unmodifiableMap(view);
+    }
+
+    private void removeSkillsWithSource(String source) {
+        ArrayList<Skill> removed = new ArrayList<>();
+        for (Skill skill : skills.keySet()) {
+            if (source.equals(skillSources.get(skill))) {
+                removed.add(skill);
+            }
+        }
+        for (Skill skill : removed) {
+            skills.remove(skill);
+            skillSources.remove(skill);
+        }
+    }
+
+    private static String normaliseSkillSource(String source) {
+        String safeSource = Objects.toString(source, "").trim();
+        return safeSource.isEmpty() ? SKILL_SOURCE_SELECTED : safeSource;
     }
 
     private void copyFrom(GMRCharacter source) {
@@ -610,11 +649,9 @@ public final class GMRCharacter implements Serializable {
         characterClass = copy.characterClass;
         characterClassSelected = copy.characterClassSelected;
         attributeScores = copy.attributeScores;
-        racialSkills = copy.racialSkills;
+        skills = copy.skills;
+        skillSources = copy.skillSources;
         racialTraitNames = copy.racialTraitNames;
-        backgroundSkills = copy.backgroundSkills;
-        classSkills = copy.classSkills;
-        selectedSkills = copy.selectedSkills;
         selectedSpells = copy.selectedSpells;
         selectedWeapons = copy.selectedWeapons;
         selectedArmor = copy.selectedArmor;
@@ -649,11 +686,14 @@ public final class GMRCharacter implements Serializable {
         background = Objects.requireNonNullElseGet(background, () -> new Background(""));
         characterClass = Objects.requireNonNullElseGet(characterClass, () -> new CharacterClass(""));
         attributeScores = new LinkedHashMap<>(Objects.requireNonNullElse(attributeScores, Map.of()));
-        racialSkills = new LinkedHashMap<>(Objects.requireNonNullElse(racialSkills, Map.of()));
+        skills = new LinkedHashMap<>(Objects.requireNonNullElse(skills, Map.of()));
         racialTraitNames = copyStrings(racialTraitNames);
-        backgroundSkills = new LinkedHashMap<>(Objects.requireNonNullElse(backgroundSkills, Map.of()));
-        classSkills = new LinkedHashMap<>(Objects.requireNonNullElse(classSkills, Map.of()));
-        selectedSkills = new LinkedHashMap<>(Objects.requireNonNullElse(selectedSkills, Map.of()));
+        Map<Skill, String> readSources = Objects.requireNonNullElse(skillSources, Map.of());
+        LinkedHashMap<Skill, String> restoredSources = new LinkedHashMap<>();
+        for (Skill skill : skills.keySet()) {
+            restoredSources.put(skill, normaliseSkillSource(readSources.get(skill)));
+        }
+        skillSources = restoredSources;
         selectedSpells = new ArrayList<>(Objects.requireNonNullElse(selectedSpells, List.of()));
         selectedWeapons = new ArrayList<>(Objects.requireNonNullElse(selectedWeapons, List.of()));
         selectedArmor = new ArrayList<>(Objects.requireNonNullElse(selectedArmor, List.of()));

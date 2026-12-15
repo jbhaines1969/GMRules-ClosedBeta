@@ -40,7 +40,6 @@ public class NaturalWeapon extends GameElement implements Serializable {
     private int numberOfAttacks = 1;
 
     // Damage System
-    private String damageRoll = "";
     private int damageDiceCount = 0;
     private int damageDiceSides = 0;
     private int damageDiceModifier = 0;
@@ -187,21 +186,7 @@ public class NaturalWeapon extends GameElement implements Serializable {
 
     // Damage System
     public String getDamageRoll() {
-        DiceSpec spec = getDamageDiceSpec();
-        if (spec.isDefined()) {
-            return spec.toNotation();
-        }
-        return damageRoll;
-    }
-
-    public void setDamageRoll(String damageRoll) {
-        this.damageRoll = Objects.toString(damageRoll, "").trim();
-        DiceSpec parsed = DiceSpec.parseSimpleNotation(this.damageRoll);
-        if (parsed.isDefined()) {
-            this.damageDiceCount = parsed.getCount();
-            this.damageDiceSides = parsed.getSides();
-            this.damageDiceModifier = parsed.getModifier();
-        }
+        return getDamageDiceSpec().toNotation();
     }
 
     public int getDamageDiceCount() { return Math.max(0, damageDiceCount); }
@@ -222,9 +207,6 @@ public class NaturalWeapon extends GameElement implements Serializable {
         setDamageDiceCount(safe.getCount());
         setDamageDiceSides(safe.getSides());
         setDamageDiceModifier(safe.getModifier());
-        if (safe.isDefined()) {
-            this.damageRoll = safe.toNotation();
-        }
     }
 
     public String getCriticalRange() { return criticalRange; }

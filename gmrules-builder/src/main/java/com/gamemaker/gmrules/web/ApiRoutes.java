@@ -25,6 +25,7 @@ import com.gamemaker.gmrules.CharacterElements.Skill;
 import com.gamemaker.gmrules.CharacterElements.Race;
 import com.gamemaker.gmrules.ElementRegistry;
 import com.gamemaker.gmrules.ElementRegistryKey;
+import com.gamemaker.gmrules.DiceSpec;
 import com.gamemaker.gmrules.Game;
 import com.gamemaker.gmrules.GameElement;
 import com.gamemaker.gmrules.GameIO;
@@ -1459,11 +1460,6 @@ public final class ApiRoutes {
                 return;
             }
             DraftStore.Draft draft = ctx.getDraftStore().openDraft(gameDraftId);
-            String refusal = GameIO.characterRefusalReason(characterFile.getCharacter(), draft.getGame());
-            if (!refusal.isEmpty()) {
-                ctx.json(400, Map.of("error", refusal));
-                return;
-            }
             session.setDraftId(draft.getId());
             String text = serializeCharacterFileDraft(characterFile, gameDraftId);
             ctx.json(200, Map.of(
@@ -5258,7 +5254,10 @@ public final class ApiRoutes {
             weapon.setDamageDiceSides(damageDiceSides);
             weapon.setDamageDiceModifier(damageDiceModifier);
         } else {
-            weapon.setDamageRoll(damageRoll);
+            DiceSpec parsedDamage = DiceSpec.parseSimpleNotation(damageRoll);
+            if (parsedDamage.isDefined()) {
+                weapon.setDamageDiceSpec(parsedDamage);
+            }
         }
         weapon.setWeight(Math.max(0, weightValue));
         weapon.setWeightUnit(weightUnit);
@@ -5349,7 +5348,10 @@ public final class ApiRoutes {
                 weapon.setDamageDiceSides(damageDiceSides);
                 weapon.setDamageDiceModifier(damageDiceModifier);
             } else {
-                weapon.setDamageRoll(damageRoll);
+                DiceSpec parsedDamage = DiceSpec.parseSimpleNotation(damageRoll);
+                if (parsedDamage.isDefined()) {
+                    weapon.setDamageDiceSpec(parsedDamage);
+                }
             }
             weapon.setWeight(Math.max(0, weightValue));
             weapon.setWeightUnit(weightUnit);

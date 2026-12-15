@@ -87,7 +87,7 @@ public record SkillPointBudget(
         int level = safeCharacter.getClassLevel();
         LevelingMethod leveling = safeGame.getLevelingMethod();
         int allowance = allowance(leveling, characterClass, background, level);
-        int spent = spent(safeCharacter.getSelectedSkills());
+        int spent = spent(safeCharacter.paidSkillRanks());
         List<String> classSkills = copyStrings(characterClass.<String>getArray("classSkills"));
         int classCap = cap(
             leveling.isUsesSkillRankCaps(), leveling.getSkillRankCapFormula(), level);

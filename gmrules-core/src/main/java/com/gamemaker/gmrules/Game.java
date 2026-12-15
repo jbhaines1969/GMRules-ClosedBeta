@@ -1356,6 +1356,186 @@ public class Game extends GameElement {
     }
 
     /**
+     * The one call that gives a character Skills from a source.
+     *
+     * <p>This Game owns the call, so every consumer and every other class uses it.
+     * A given Skill is at least rank 1. The call refuses the {@code selected}
+     * source, because points buy those ranks, refuses a rank above the Skill's cap,
+     * and refuses a rank lower than the one the character already has. A Skill that
+     * is not in this Game is ignored. A Skill already held keeps its label.</p>
+     *
+     * @throws IllegalArgumentException when the source is empty or selected, or a
+     *     rank is too low or above the cap
+     */
+    public void setSkills(GMRCharacter character, String source, Map<Skill, Integer> values) {
+        GMRCharacter target = Objects.requireNonNullElseGet(character, GMRCharacter::new);
+        String label = Objects.toString(source, "").trim();
+        if (label.isEmpty()) {
+            throw new IllegalArgumentException("A Skill source is required.");
+        }
+        if (GMRCharacter.SKILL_SOURCE_SELECTED.equals(label)) {
+            throw new IllegalArgumentException(
+                "Points buy selected Skills; call spendSkillPoint instead."
+            );
+        }
+        SkillPointBudget budget = SkillPointBudget.of(this, target);
+        LinkedHashMap<Skill, Integer> accepted = new LinkedHashMap<>();
+        for (Map.Entry<Skill, Integer> entry
+            : Objects.requireNonNullElse(values, Map.<Skill, Integer>of()).entrySet()) {
+            Skill skill = entry.getKey();
+            if (skill == null
+                || getElementRegistry(ElementRegistryKey.SKILLS).getById(skill.getId()) == null) {
+                continue;
+            }
+            int given = Math.max(1, Objects.requireNonNullElse(entry.getValue(), 0));
+            int cap = budget.skillCapFor(skill);
+            if (cap > 0 && given > cap) {
+                throw new IllegalArgumentException(
+                    "The Skill may reach rank " + cap + "; the answer gives " + given + "."
+                );
+            }
+            int current = target.skillRank(skill);
+            if (current > given) {
+                throw new IllegalArgumentException(
+                    "The Character already has this Skill at rank " + current
+                        + "; the answer gives " + given + "."
+                );
+            }
+            accepted.put(skill, given);
+        }
+        target.writeSkills(label, accepted);
+    }
+
+    /** Creates a character from this Game's rules and the consumer's input. */
+    public GMRCharacter.ConstructionResult createCharacter(
+        GMRCharacter.ConstructionInput input
+    ) {
+        return GMRCharacter.construct(this, input);
+    }
+
+    /**
+     * The one call that gives a character a Class, for creation or a change.
+     *
+     * <p>This Game owns the call. It checks the Class against the character's
+     * Attribute scores, clears what the old Class gave and every Skill that points
+     * bought, then applies the new grants. Race and Background grants stay. No points
+     * are refunded or moved. A refused Class leaves the character unchanged.</p>
+     *
+     * @throws IllegalStateException when the Class is unknown or ineligible
+     */
+    public void setCharacterClass(GMRCharacter character, String classId) {
+        GMRCharacter target = Objects.requireNonNullElseGet(character, GMRCharacter::new);
+        ClassSelection.Result selection = selectClass(classId, target.attributeScoresAsIds());
+        if (!selection.isEligible()) {
+            throw new IllegalStateException(
+                "The Class is not available: " + selection.getReason() + "."
+            );
+        }
+        CharacterClass resolved = getElementRegistry(ElementRegistryKey.CHARACTER_CLASSES)
+            .getById(selection.getClassId());
+        if (resolved == null
+            || !Objects.toString(resolved.getId(), "").equals(selection.getClassId())) {
+            throw new IllegalStateException(
+                "The Class " + selection.getClassId() + " is not available."
+            );
+        }
+        target.resetClassState();
+        target.recordCharacterClass(resolved, true);
+        target.applyClassGrants(this, ClassGrants.of(resolved, target.getClassLevel()));
+    }
+
+    /** The Skill-point budget this Game gives the character. */
+    public SkillPointBudget skillPointBudget(GMRCharacter character) {
+        return SkillPointBudget.of(this, character);
+    }
+
+    /**
+     * Spends one point-bought Skill rank, or refuses the change.
+     *
+     * <p>This Game checks the Skill, the rank cap, the remaining points, and the
+     * free grant rank first. A refusal changes nothing.</p>
+     */
+    public SkillPointBudget.Outcome spendSkillPoint(
+        GMRCharacter character,
+        String skillId,
+        int targetRank
+    ) {
+        GMRCharacter target = Objects.requireNonNullElseGet(character, GMRCharacter::new);
+        String safeId = Objects.toString(skillId, "").trim();
+        SkillPointBudget budget = skillPointBudget(target);
+        Skill skill = getElementRegistry(ElementRegistryKey.SKILLS).getById(safeId);
+        if (skill == null || !safeId.equals(Objects.toString(skill.getId(), ""))) {
+            return new SkillPointBudget.Outcome(
+                false,
+                SkillPointBudget.REASON_UNKNOWN_SKILL,
+                safeId,
+                targetRank,
+                budget.remaining(),
+                "The Game has no Skill " + safeId + "."
+            );
+        }
+        if (targetRank < 0) {
+            return new SkillPointBudget.Outcome(
+                false,
+                SkillPointBudget.REASON_ILLEGAL_RANK,
+                safeId,
+                targetRank,
+                budget.remaining(),
+                "A Skill rank cannot be negative."
+            );
+        }
+        int current = target.skillRank(skill);
+        int cost = Math.max(0, targetRank - current);
+        int cap = budget.skillCapFor(skill);
+        if (cap > 0 && targetRank > cap) {
+            return new SkillPointBudget.Outcome(
+                false,
+                SkillPointBudget.REASON_RANK_CAP,
+                safeId,
+                targetRank,
+                budget.remaining(),
+                "The Skill may reach rank " + cap + "; the answer asks for " + targetRank + "."
+            );
+        }
+        if (cost > budget.remaining()) {
+            return new SkillPointBudget.Outcome(
+                false,
+                SkillPointBudget.REASON_BUDGET_EXCEEDED,
+                safeId,
+                targetRank,
+                budget.remaining(),
+                "The spend needs " + cost + " points and " + budget.remaining() + " remain."
+            );
+        }
+        if (targetRank <= 0 && target.grantedRank(skill) > 0) {
+            return new SkillPointBudget.Outcome(
+                false,
+                SkillPointBudget.REASON_ILLEGAL_RANK,
+                safeId,
+                targetRank,
+                budget.remaining(),
+                "The Character has this Skill from " + target.skillSource(skill)
+                    + "; points cannot remove it."
+            );
+        }
+        target.writeSkillRank(skill, targetRank);
+        return new SkillPointBudget.Outcome(
+            true,
+            SkillPointBudget.REASON_NONE,
+            safeId,
+            targetRank,
+            budget.remaining() - cost,
+            ""
+        );
+    }
+
+    /** Checks the character's point-bought ranks against this Game's rules. */
+    public SkillPointBudget.Outcome validateSkillPoints(GMRCharacter character) {
+        GMRCharacter target = Objects.requireNonNullElseGet(character, GMRCharacter::new);
+        return skillPointBudget(target).validate(target.paidSkillRanksAsIds());
+    }
+
+    /**
      * Whether this Game gives Skills ranks.
      *
      * <p>The stored system flag defaults to true. When it is false, every Skill is

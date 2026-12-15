@@ -42,7 +42,8 @@ import java.util.Set;
  * Core-owned Class and Skill creation, driven by decisions.
  *
  * <p>The session asks one Class decision, using the core eligibility gate, then
- * one rank decision per Skill, using the core Skill-point budget. Core validates
+ * one rank decision per batch of Skills, using the core Skill-point budget. A
+ * batch holds {@value #SKILL_BATCH_SIZE} Skills at most. Core validates
  * every answer, records a {@link Contribution} for it, raises the revision, and
  * decides when the result may be finalised. A finalised session issues a
  * {@link CreationReceipt}.</p>
@@ -52,11 +53,14 @@ public final class CharacterCreationSession {
     /** Decision kind for choosing one Character Class. */
     public static final String KIND_SELECT_CLASS = "select-class";
 
-    /** Decision kind for setting one Skill rank. */
-    public static final String KIND_ASSIGN_SKILL_RANK = "assign-skill-rank";
+    /** Decision kind for setting the ranks of one batch of Skills. */
+    public static final String KIND_ASSIGN_SKILL_RANKS = "assign-skill-ranks";
+
+    /** The most Skills one decision offers. */
+    public static final int SKILL_BATCH_SIZE = 20;
 
     private final Game game;
-    private final GMRCharacter character;
+    private GMRCharacter character;
     private final List<ClassSelection.Result> eligibleClasses = new ArrayList<>();
     private final Set<String> decidedSkillIds = new LinkedHashSet<>();
 
@@ -163,11 +167,10 @@ public final class CharacterCreationSession {
         if (rejection.isPresent()) {
             return DecisionOutcome.refused(revision, rejection.get());
         }
-        String optionId = answer.selections().get(0);
         if (KIND_SELECT_CLASS.equals(request.kind())) {
-            return chooseClass(request, optionId);
+            return chooseClass(request, answer.selections().get(0));
         }
-        return assignSkillRank(request, optionId);
+        return assignSkillRanks(request, answer.selections());
     }
 
     /** Finalises the current state. A blocked report leaves the session open. */
@@ -183,7 +186,7 @@ public final class CharacterCreationSession {
                 "No Character Class has been chosen."
             ));
         } else {
-            SkillPointBudget.Outcome plan = character.validateSkillPoints(game);
+            SkillPointBudget.Outcome plan = game.validateSkillPoints(character);
             if (!plan.accepted()) {
                 blockers.add(new GameDiagnostic(
                     "SKILL_POINTS_INVALID",
@@ -240,7 +243,7 @@ public final class CharacterCreationSession {
 
     private DecisionOutcome chooseClass(DecisionRequest request, String classId) {
         try {
-            character.applyClass(game, classId);
+            game.setCharacterClass(character, classId);
         } catch (RuntimeException error) {
             return DecisionOutcome.refused(revision, DecisionRejection.of(
                 DecisionRejection.Reason.UNAVAILABLE_OPTION,
@@ -258,38 +261,108 @@ public final class CharacterCreationSession {
         return DecisionOutcome.accepted(revision, pending.map(List::of).orElse(List.of()));
     }
 
-    private DecisionOutcome assignSkillRank(DecisionRequest request, String optionId) {
-        String skillId = request.ownerElementId();
-        int rank;
-        try {
-            rank = Integer.parseInt(optionId.substring("rank-".length()));
-        } catch (RuntimeException error) {
-            return DecisionOutcome.refused(revision, DecisionRejection.of(
-                DecisionRejection.Reason.UNKNOWN_OPTION,
-                "Option " + optionId + " is not a Skill rank.",
-                revision
-            ));
+    private DecisionOutcome assignSkillRanks(
+        DecisionRequest request,
+        List<String> selections
+    ) {
+        LinkedHashMap<Skill, Integer> plan = new LinkedHashMap<>(character.getSkills());
+        LinkedHashMap<String, Integer> planned = new LinkedHashMap<>();
+        LinkedHashMap<String, String> chosenOptions = new LinkedHashMap<>();
+        for (String optionId : selections) {
+            int split = optionId.lastIndexOf('|');
+            int rank;
+            try {
+                rank = Integer.parseInt(optionId.substring(split + 1).trim());
+            } catch (RuntimeException error) {
+                return refuse("Option " + optionId + " is not a Skill rank.");
+            }
+            String skillId = split > 0 ? optionId.substring(0, split).trim() : "";
+            Skill skill = findSkill(skillId);
+            if (skill == null) {
+                return refuse("The Game has no Skill " + skillId + ".");
+            }
+            if (planned.putIfAbsent(skillId, rank) != null) {
+                return refuse("The answer sets " + skill.getName() + " twice.");
+            }
+            plan.put(skill, rank);
+            chosenOptions.put(skillId, optionId);
         }
-        SkillPointBudget.Outcome spend = character.spendSkillPoint(game, skillId, rank);
-        if (!spend.accepted()) {
-            return DecisionOutcome.refused(revision, DecisionRejection.of(
-                DecisionRejection.Reason.UNAVAILABLE_OPTION,
-                spend.message(),
-                revision
-            ));
+        LinkedHashMap<String, Integer> planIds = new LinkedHashMap<>();
+        for (Map.Entry<Skill, Integer> entry : plan.entrySet()) {
+            int paid = entry.getValue() - character.grantedRank(entry.getKey());
+            if (paid > 0) {
+                planIds.put(entry.getKey().getId(), paid);
+            }
         }
-        if (rank > 0) {
+        SkillPointBudget.Outcome check = game.skillPointBudget(character).validate(planIds);
+        if (!check.accepted()) {
+            return refuse(check.message());
+        }
+        ArrayList<Map.Entry<Skill, Integer>> changes = new ArrayList<>(plan.entrySet());
+        changes.sort((left, right) -> Integer.compare(
+            left.getValue() - character.skillRank(left.getKey()),
+            right.getValue() - character.skillRank(right.getKey())));
+        GMRCharacter before = new GMRCharacter(character);
+        for (Map.Entry<Skill, Integer> entry : changes) {
+            if (entry.getValue() == character.skillRank(entry.getKey())) {
+                continue;
+            }
+            SkillPointBudget.Outcome spend = game.spendSkillPoint(
+                character, entry.getKey().getId(), entry.getValue());
+            if (!spend.accepted()) {
+                character = before;
+                return refuse(spend.message());
+            }
+        }
+        for (Map.Entry<String, Integer> entry : planned.entrySet()) {
+            if (entry.getValue() <= 0) {
+                continue;
+            }
             ledger = ledger.apply(Contribution.selected(
-                "c-skill-" + skillId, skillId, request.id(), optionId, rank, List.of(),
+                "c-skill-" + entry.getKey(), entry.getKey(), request.id(),
+                chosenOptions.get(entry.getKey()), entry.getValue(), List.of(),
                 revision)).ledger();
         }
-        decidedSkillIds.add(skillId);
+        ArrayList<String> batchSkillIds = batchSkillIds(request);
+        decidedSkillIds.addAll(batchSkillIds);
         events = events.append(revision, ContractEvent.Kind.DECISION,
-            "SKILL_RANK_SET", skillId, "Rank " + rank + ".");
+            "SKILL_RANKS_SET", "", planned.size() + " Skill(s) set.");
         revision++;
         pending = pendingRequest();
         events = appendRequest(events, pending, revision);
         return DecisionOutcome.accepted(revision, pending.map(List::of).orElse(List.of()));
+    }
+
+    private DecisionOutcome refuse(String message) {
+        return DecisionOutcome.refused(revision, DecisionRejection.of(
+            DecisionRejection.Reason.UNAVAILABLE_OPTION,
+            message,
+            revision
+        ));
+    }
+
+    private Skill findSkill(String skillId) {
+        if (skillId.isEmpty()) {
+            return null;
+        }
+        for (Skill skill : game.getElementRegistry(ElementRegistryKey.SKILLS).getAllReadOnly()) {
+            if (skill.getId().equals(skillId)) {
+                return skill;
+            }
+        }
+        return null;
+    }
+
+    private static ArrayList<String> batchSkillIds(DecisionRequest request) {
+        ArrayList<String> ids = new ArrayList<>();
+        for (DecisionOption option : request.options()) {
+            int split = option.id().lastIndexOf('|');
+            String skillId = split > 0 ? option.id().substring(0, split) : "";
+            if (!skillId.isEmpty() && !ids.contains(skillId)) {
+                ids.add(skillId);
+            }
+        }
+        return ids;
     }
 
     private boolean classDecisionMade() {
@@ -319,17 +392,19 @@ public final class CharacterCreationSession {
                 revision
             ));
         }
-        SkillPointBudget budget = character.skillPointBudget(game);
+        SkillPointBudget budget = game.skillPointBudget(character);
         if (budget.remaining() <= 0) {
             return Optional.empty();
         }
+        boolean ranked = budget.hasSkillRanks();
+        ArrayList<DecisionOption> options = new ArrayList<>();
+        ArrayList<String> batchSkillIds = new ArrayList<>();
         for (Skill skill : game.getElementRegistry(ElementRegistryKey.SKILLS).getAllReadOnly()) {
             String skillId = skill.getId();
             if (decidedSkillIds.contains(skillId)) {
                 continue;
             }
-            int current = Math.max(0, Objects.requireNonNullElse(
-                character.getSelectedSkills().get(skill), 0));
+            int current = character.skillRank(skill);
             int cap = budget.skillCapFor(skill);
             int max = cap > 0
                 ? Math.min(cap, current + budget.remaining())
@@ -337,38 +412,41 @@ public final class CharacterCreationSession {
             if (max <= current) {
                 continue;
             }
-            boolean ranked = budget.hasSkillRanks();
-            ArrayList<DecisionOption> options = new ArrayList<>();
-            for (int rank = 0; rank <= max; rank++) {
+            for (int rank = character.grantedRank(skill); rank <= max; rank++) {
                 int cost = Math.max(0, rank - current);
-                String label;
-                if (ranked) {
-                    label = "Rank " + rank;
-                } else {
-                    label = rank == 0 ? "Not known" : "Known";
-                }
                 options.add(new DecisionOption(
-                    "rank-" + rank,
-                    label,
+                    skillId + "|" + rank,
+                    skillOptionLabel(skill, rank, ranked),
                     cost == 0 ? "No change." : "Costs " + cost + " point(s).",
                     true,
                     ""
                 ));
             }
-            return Optional.of(new DecisionRequest(
-                "skill-" + skillId,
-                KIND_ASSIGN_SKILL_RANK,
-                ranked
-                    ? "Set the rank for " + skill.getName() + "."
-                    : "Decide whether the character knows " + skill.getName() + ".",
-                skillId,
-                1,
-                1,
-                options,
-                revision
-            ));
+            batchSkillIds.add(skillId);
+            if (batchSkillIds.size() >= SKILL_BATCH_SIZE) {
+                break;
+            }
         }
-        return Optional.empty();
+        if (batchSkillIds.isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.of(new DecisionRequest(
+            "skills-" + batchSkillIds.get(0),
+            KIND_ASSIGN_SKILL_RANKS,
+            "Set the Skill ranks. You may leave any Skill unchanged.",
+            "",
+            0,
+            batchSkillIds.size(),
+            options,
+            revision
+        ));
+    }
+
+    private static String skillOptionLabel(Skill skill, int rank, boolean ranked) {
+        if (ranked) {
+            return skill.getName() + ": rank " + rank;
+        }
+        return skill.getName() + ": " + (rank == 0 ? "not known" : "known");
     }
 
     private ContractEventLog appendRequest(
@@ -385,7 +463,7 @@ public final class CharacterCreationSession {
 
     private Map<String, Integer> selectedSkillRanks() {
         LinkedHashMap<String, Integer> ranks = new LinkedHashMap<>();
-        for (Map.Entry<Skill, Integer> entry : character.getSelectedSkills().entrySet()) {
+        for (Map.Entry<Skill, Integer> entry : character.getSkills().entrySet()) {
             ranks.put(entry.getKey().getId(), entry.getValue());
         }
         return ranks;

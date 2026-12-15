@@ -30,7 +30,6 @@ public class AttributeGenerationMethod extends GameElement {
     private static final long serialVersionUID = 7606235203030250610L;
     public static final String CATEGORY_ASSIGNMENT_CREATOR = "creator";
     public static final String CATEGORY_ASSIGNMENT_PLAYER = "player";
-    public static final String LEGACY_DICE_SUBSTITUTION_ID = "legacy-dice-substitution";
 
     // === GENERATION TYPE CONTROL ===
     private String generationType = "dice";
@@ -225,42 +224,24 @@ public class AttributeGenerationMethod extends GameElement {
     public boolean isAllowDiceSubstitution() { return allowDiceSubstitution; }
     public void setAllowDiceSubstitution(boolean allowDiceSubstitution) {
         this.allowDiceSubstitution = allowDiceSubstitution;
-        if (!allowDiceSubstitution && rollAdjustmentMethods != null) {
-            rollAdjustmentMethods.removeIf(
-                method -> method.getId().equals(LEGACY_DICE_SUBSTITUTION_ID)
-            );
-        } else if (allowDiceSubstitution) {
-            ensureLegacyRollAdjustment();
-        }
     }
 
     public int getDiceSubstitutionValue() { return diceSubstitutionValue; }
     public void setDiceSubstitutionValue(int diceSubstitutionValue) {
         this.diceSubstitutionValue = diceSubstitutionValue;
-        syncLegacyRollAdjustment();
     }
 
     public int getMaxDiceSubstitutions() { return maxDiceSubstitutions; }
     public void setMaxDiceSubstitutions(int maxDiceSubstitutions) {
         this.maxDiceSubstitutions = Math.max(0, maxDiceSubstitutions);
-        if (this.maxDiceSubstitutions == 0) {
-            allowDiceSubstitution = false;
-            rollAdjustmentMethods.removeIf(
-                method -> method.getId().equals(LEGACY_DICE_SUBSTITUTION_ID)
-            );
-        } else {
-            syncLegacyRollAdjustment();
-        }
     }
 
     public ArrayList<RollAdjustmentMethod> getRollAdjustmentMethods() {
-        ensureLegacyRollAdjustment();
         return copyRollAdjustmentMethods(rollAdjustmentMethods);
     }
 
     public void setRollAdjustmentMethods(Collection<RollAdjustmentMethod> methods) {
         rollAdjustmentMethods = copyRollAdjustmentMethods(methods);
-        syncLegacyFields();
     }
 
     public void addRollAdjustmentMethod(RollAdjustmentMethod method) {
@@ -269,14 +250,11 @@ public class AttributeGenerationMethod extends GameElement {
         );
         removeRollAdjustmentMethod(copy.getId());
         rollAdjustmentMethods.add(copy);
-        syncLegacyFields();
     }
 
     public boolean removeRollAdjustmentMethod(String methodId) {
         String safeId = Objects.toString(methodId, "").trim();
-        boolean removed = rollAdjustmentMethods.removeIf(method -> method.getId().equals(safeId));
-        syncLegacyFields();
-        return removed;
+        return rollAdjustmentMethods.removeIf(method -> method.getId().equals(safeId));
     }
 
     // === POINT BUY METHODS ===
@@ -714,29 +692,6 @@ public class AttributeGenerationMethod extends GameElement {
         return AttributeGenerationResolver.attributePointCost(this, score);
     }
 
-    private void readObject(java.io.ObjectInputStream stream) throws java.io.IOException, ClassNotFoundException {
-        stream.defaultReadObject();
-        boolean migrateLegacySubstitution = allowDiceSubstitution;
-        if (arrayHandler == null) {
-            arrayHandler = new ArrayHandler();
-            initializeArrayRegistry();
-        }
-        if (!arrayHandler.getArrayNames().contains("attributeOrder")) {
-            arrayHandler.putArray("attributeOrder", new ArrayList<String>());
-        }
-        setCategoryAssignmentMode(categoryAssignmentMode);
-        setCategoryPointRules(categoryPointRules);
-        setCategoryPointSlots(categoryPointSlots);
-        setStandardArrayAssignmentMode(standardArrayAssignmentMode);
-        rollAdjustmentMethods = copyRollAdjustmentMethods(rollAdjustmentMethods);
-        allowDiceSubstitution = migrateLegacySubstitution;
-        if (migrateLegacySubstitution && maxDiceSubstitutions > 0) {
-            ensureLegacyRollAdjustment();
-        } else {
-            syncLegacyFields();
-        }
-    }
-
     private void normalizePlayerAssignedArrays() {
         for (String arrayName : List.of("standardArrays", "eliteArrays")) {
             ArrayList<String> entries = Objects.requireNonNullElseGet(getArray(arrayName), ArrayList::new);
@@ -776,47 +731,6 @@ public class AttributeGenerationMethod extends GameElement {
             }
         }
         return new ArrayList<>(methodsById.values());
-    }
-
-    private void ensureLegacyRollAdjustment() {
-        if (rollAdjustmentMethods == null) {
-            rollAdjustmentMethods = new ArrayList<>();
-        }
-        if (allowDiceSubstitution && rollAdjustmentMethods.stream().noneMatch(
-            method -> method.getId().equals(LEGACY_DICE_SUBSTITUTION_ID)
-        )) {
-            RollAdjustmentMethod legacy = new RollAdjustmentMethod(
-                LEGACY_DICE_SUBSTITUTION_ID,
-                "Dice substitution",
-                RollAdjustmentMethod.TYPE_FIXED_VALUE
-            );
-            legacy.setValue(diceSubstitutionValue);
-            legacy.setMaximumUses(Math.max(1, maxDiceSubstitutions));
-            rollAdjustmentMethods.add(legacy);
-        }
-    }
-
-    private void syncLegacyRollAdjustment() {
-        ensureLegacyRollAdjustment();
-        for (RollAdjustmentMethod method : rollAdjustmentMethods) {
-            if (method.getId().equals(LEGACY_DICE_SUBSTITUTION_ID)) {
-                method.setValue(diceSubstitutionValue);
-                method.setMaximumUses(Math.max(1, maxDiceSubstitutions));
-            }
-        }
-    }
-
-    private void syncLegacyFields() {
-        for (RollAdjustmentMethod method : rollAdjustmentMethods) {
-            if (method.getId().equals(LEGACY_DICE_SUBSTITUTION_ID)
-                && method.getType().equals(RollAdjustmentMethod.TYPE_FIXED_VALUE)) {
-                allowDiceSubstitution = true;
-                diceSubstitutionValue = method.getValue();
-                maxDiceSubstitutions = method.getMaximumUses();
-                return;
-            }
-        }
-        allowDiceSubstitution = false;
     }
 
     private ArrayList<CategoryPointRule> copyCategoryPointRules(Collection<CategoryPointRule> source) {

@@ -46,7 +46,6 @@ public class Weapon extends GameElement implements Serializable {
     private String cost = "";
 
     // Damage System
-    private String damageRoll = "";
     private String damageTypeId = "";
     private int damageDiceCount = 0;
     private int damageDiceSides = 0;
@@ -237,24 +236,7 @@ public class Weapon extends GameElement implements Serializable {
 
     // Damage System
     public String getDamageRoll() {
-        DiceSpec spec = getDamageDiceSpec();
-        if (spec.isDefined()) {
-            return spec.toNotation();
-        }
-        return damageRoll;
-    }
-
-    /**
-     * Legacy setter; also attempts to populate unambiguous dice fields from simple NdM+K notation.
-     */
-    public void setDamageRoll(String damageRoll) {
-        this.damageRoll = Objects.toString(damageRoll, "").trim();
-        DiceSpec parsed = DiceSpec.parseSimpleNotation(this.damageRoll);
-        if (parsed.isDefined()) {
-            this.damageDiceCount = parsed.getCount();
-            this.damageDiceSides = parsed.getSides();
-            this.damageDiceModifier = parsed.getModifier();
-        }
+        return getDamageDiceSpec().toNotation();
     }
 
     public int getDamageDiceCount() { return Math.max(0, damageDiceCount); }
@@ -275,9 +257,6 @@ public class Weapon extends GameElement implements Serializable {
         setDamageDiceCount(safe.getCount());
         setDamageDiceSides(safe.getSides());
         setDamageDiceModifier(safe.getModifier());
-        if (safe.isDefined()) {
-            this.damageRoll = safe.toNotation();
-        }
     }
 
     public String getDamageTypeId() { return Objects.toString(damageTypeId, "").trim(); }

@@ -48,6 +48,12 @@ class CharacterCreationSessionTest {
         return game.getElementRegistry(ElementRegistryKey.ATTRIBUTES).getAll().get(0).getId();
     }
 
+    private static com.gamemaker.gmrules.CharacterElements.Skill skill(
+        Game game, String name) {
+        return game.getElementRegistry(
+            com.gamemaker.gmrules.ElementRegistryKey.SKILLS).getById(skillId(game, name));
+    }
+
     private static String skillId(Game game, String name) {
         return game.getElementRegistry(ElementRegistryKey.SKILLS).getAll().stream()
             .filter(skill -> skill.getName().equals(name))
@@ -61,9 +67,7 @@ class CharacterCreationSessionTest {
     }
 
     private static GMRCharacter character(Game game) {
-        GMRCharacter.ConstructionResult result = GMRCharacter.construct(
-            game,
-            new GMRCharacter.ConstructionInput()
+        GMRCharacter.ConstructionResult result = game.createCharacter(new GMRCharacter.ConstructionInput()
                 .setCharacterName("Session Hero")
                 .setAttributeScores(Map.of(attributeId(game), 12))
         );
@@ -74,9 +78,9 @@ class CharacterCreationSessionTest {
     private static DecisionAnswer answer(
         CharacterCreationSession session,
         long revision,
-        String optionId
+        String... optionIds
     ) {
-        return DecisionAnswer.of(session.pendingDecision().get().id(), revision, optionId);
+        return DecisionAnswer.of(session.pendingDecision().get().id(), revision, optionIds);
     }
 
     @Test
@@ -106,7 +110,7 @@ class CharacterCreationSessionTest {
             .anyMatch(contribution -> contribution.id().equals("c-class")
                 && contribution.kind() == ContributionKind.SELECTED
                 && contribution.sourceDecisionId().equals("class-1")));
-        assertEquals(CharacterCreationSession.KIND_ASSIGN_SKILL_RANK,
+        assertEquals(CharacterCreationSession.KIND_ASSIGN_SKILL_RANKS,
             session.pendingDecision().get().kind());
     }
 
@@ -116,16 +120,18 @@ class CharacterCreationSessionTest {
         CharacterCreationSession session = CharacterCreationSession.start(game, character(game));
         session.answer(answer(session, 0, classId(game)));
 
-        DecisionOutcome outcome = session.answer(answer(session, session.revision(), "rank-2"));
+        DecisionOutcome outcome = session.answer(answer(
+            session, session.revision(), skillId(game, "Stealth") + "|2"));
 
         assertTrue(outcome.accepted(), () -> String.valueOf(outcome.rejection()));
-        assertEquals(2, session.character().getSelectedSkills().values().stream()
+        assertEquals(2, session.character().skillRank(skill(game, "Stealth")));
+        assertEquals(1, session.character().paidSkillRanks().values().stream()
             .mapToInt(Integer::intValue).sum());
         assertTrue(session.ledger().contributions().stream()
             .anyMatch(contribution ->
                 contribution.id().equals("c-skill-" + skillId(game, "Stealth"))
                     && contribution.amount() == 2));
-        assertEquals(2, session.character().skillPointBudget(game).spent());
+        assertEquals(1, game.skillPointBudget(session.character()).spent());
     }
 
     @Test
@@ -151,7 +157,7 @@ class CharacterCreationSessionTest {
 
         assertFalse(outcome.accepted());
         assertEquals(DecisionRejection.Reason.UNKNOWN_OPTION, outcome.rejection().get().reason());
-        assertEquals(0, session.character().skillPointBudget(game).spent());
+        assertEquals(0, game.skillPointBudget(session.character()).spent());
     }
 
     @Test
@@ -171,8 +177,7 @@ class CharacterCreationSessionTest {
         Game game = game();
         CharacterCreationSession session = CharacterCreationSession.start(game, character(game));
         session.answer(answer(session, 0, classId(game)));
-        session.answer(answer(session, session.revision(), "rank-0"));
-        session.answer(answer(session, session.revision(), "rank-0"));
+        session.answer(answer(session, session.revision()));
 
         assertTrue(session.pendingDecision().isEmpty());
         assertTrue(session.finalise().finalised());
@@ -184,8 +189,12 @@ class CharacterCreationSessionTest {
         Game game = game();
         CharacterCreationSession session = CharacterCreationSession.start(game, character(game));
         session.answer(answer(session, 0, classId(game)));
-        session.answer(answer(session, session.revision(), "rank-3"));
-        session.answer(answer(session, session.revision(), "rank-1"));
+        session.answer(answer(
+            session,
+            session.revision(),
+            skillId(game, "Stealth") + "|3",
+            skillId(game, "Athletics") + "|1"
+        ));
         assertTrue(session.finalise().finalised());
 
         CreationReceipt receipt = session.receipt();
@@ -198,7 +207,7 @@ class CharacterCreationSessionTest {
         assertEquals(3, receipt.selectedSkillRanks().get(skillId(game, "Stealth")));
         assertEquals(1, receipt.selectedSkillRanks().get(skillId(game, "Athletics")));
         assertEquals(2, receipt.classResourceAmounts().get("Focus"));
-        assertEquals(3, receipt.revision());
+        assertEquals(2, receipt.revision());
         assertEquals(session.ledger().contributions().size(),
             receipt.ledger().contributions().size());
     }
@@ -211,16 +220,39 @@ class CharacterCreationSessionTest {
         game.getElementRegistry(ElementRegistryKey.SKILLS).add(lore);
         CharacterCreationSession session = CharacterCreationSession.start(game, character(game));
         session.answer(answer(session, 0, classId(game)));
-        session.answer(answer(session, session.revision(), "rank-0"));
-        session.answer(answer(session, session.revision(), "rank-0"));
 
         var request = session.pendingDecision().orElseThrow();
 
-        assertEquals(lore.getId(), request.ownerElementId());
-        assertEquals("Decide whether the character knows Lore.", request.prompt());
-        assertEquals(List.of("Not known", "Known"), request.options().stream()
+        assertEquals(CharacterCreationSession.KIND_ASSIGN_SKILL_RANKS, request.kind());
+        assertEquals(List.of("Lore: not known", "Lore: known"), request.options().stream()
+            .filter(option -> option.id().startsWith(lore.getId() + "|"))
             .map(option -> option.label())
             .toList());
+    }
+
+    @Test
+    void manySkillsArriveInBatches() {
+        Game game = game();
+        for (int index = 0; index < 45; index++) {
+            game.getElementRegistry(ElementRegistryKey.SKILLS)
+                .add(new Skill("Skill " + index));
+        }
+        CharacterClass scout = game.getElementRegistry(ElementRegistryKey.CHARACTER_CLASSES)
+            .getById(classId(game));
+        scout.setStartingSkillPoints(45);
+        CharacterCreationSession session = CharacterCreationSession.start(game, character(game));
+        session.answer(answer(session, 0, classId(game)));
+
+        int decisions = 0;
+        while (session.pendingDecision().isPresent()) {
+            var request = session.pendingDecision().get();
+            assertTrue(request.maxSelections() <= CharacterCreationSession.SKILL_BATCH_SIZE);
+            session.answer(answer(session, session.revision()));
+            decisions++;
+        }
+
+        assertEquals(3, decisions);
+        assertTrue(session.finalise().finalised());
     }
 
     @Test

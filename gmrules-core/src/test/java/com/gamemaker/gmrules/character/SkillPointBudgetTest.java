@@ -34,6 +34,12 @@ class SkillPointBudgetTest {
         return game.getElementRegistry(ElementRegistryKey.ATTRIBUTES).getAll().get(0).getId();
     }
 
+    private static com.gamemaker.gmrules.CharacterElements.Skill skill(
+        Game game, String name) {
+        return game.getElementRegistry(
+            com.gamemaker.gmrules.ElementRegistryKey.SKILLS).getById(skillId(game, name));
+    }
+
     private static String skillId(Game game, String name) {
         return game.getElementRegistry(ElementRegistryKey.SKILLS).getAll().stream()
             .filter(skill -> skill.getName().equals(name))
@@ -56,9 +62,7 @@ class SkillPointBudgetTest {
     }
 
     private static GMRCharacter character(Game game, String classId) {
-        GMRCharacter.ConstructionResult result = GMRCharacter.construct(
-            game,
-            new GMRCharacter.ConstructionInput()
+        GMRCharacter.ConstructionResult result = game.createCharacter(new GMRCharacter.ConstructionInput()
                 .setCharacterName("Skill Hero")
                 .setCharacterClassId(classId)
                 .setAttributeScores(Map.of(strengthId(game), 12))
@@ -74,7 +78,7 @@ class SkillPointBudgetTest {
         rogue.<String>getArray("classSkills").add(skillId(game, "Stealth"));
         GMRCharacter hero = character(game, rogue.getId());
 
-        SkillPointBudget budget = hero.skillPointBudget(game);
+        SkillPointBudget budget = game.skillPointBudget(hero);
 
         assertEquals(4, budget.allowance());
         assertEquals(0, budget.spent());
@@ -91,13 +95,13 @@ class SkillPointBudgetTest {
         rogue.<String>getArray("classSkills").add(skillId(game, "Stealth"));
         GMRCharacter hero = character(game, rogue.getId());
 
-        SkillPointBudget.Outcome outcome = hero.spendSkillPoint(
-            game, skillId(game, "Stealth"), 2);
+        SkillPointBudget.Outcome outcome = game.spendSkillPoint(hero, skillId(game, "Stealth"), 2);
 
         assertTrue(outcome.accepted());
-        assertEquals(2, outcome.remaining());
-        assertEquals(2, hero.skillPointBudget(game).spent());
-        assertTrue(hero.validateSkillPoints(game).accepted());
+        assertEquals(3, outcome.remaining());
+        assertEquals(1, game.skillPointBudget(hero).spent());
+        assertEquals(2, hero.skillRank(skill(game, "Stealth")));
+        assertTrue(game.validateSkillPoints(hero).accepted());
     }
 
     @Test
@@ -107,13 +111,12 @@ class SkillPointBudgetTest {
         rogue.<String>getArray("classSkills").add(skillId(game, "Stealth"));
         GMRCharacter hero = character(game, rogue.getId());
 
-        SkillPointBudget.Outcome outcome = hero.spendSkillPoint(
-            game, skillId(game, "Stealth"), 3);
+        SkillPointBudget.Outcome outcome = game.spendSkillPoint(hero, skillId(game, "Stealth"), 4);
 
         assertFalse(outcome.accepted());
         assertEquals(SkillPointBudget.REASON_BUDGET_EXCEEDED, outcome.reason());
-        assertEquals(0, hero.getClassSkills().size() - 1);
-        assertEquals(0, hero.skillPointBudget(game).spent());
+        assertEquals(1, hero.skillRank(skill(game, "Stealth")));
+        assertEquals(0, game.skillPointBudget(hero).spent());
     }
 
     @Test
@@ -123,8 +126,7 @@ class SkillPointBudgetTest {
         rogue.<String>getArray("classSkills").add(skillId(game, "Stealth"));
         GMRCharacter hero = character(game, rogue.getId());
 
-        SkillPointBudget.Outcome outcome = hero.spendSkillPoint(
-            game, skillId(game, "Athletics"), 3);
+        SkillPointBudget.Outcome outcome = game.spendSkillPoint(hero, skillId(game, "Athletics"), 3);
 
         assertFalse(outcome.accepted());
         assertEquals(SkillPointBudget.REASON_RANK_CAP, outcome.reason());
@@ -137,9 +139,9 @@ class SkillPointBudgetTest {
         GMRCharacter hero = character(game, rogue.getId());
 
         assertEquals(SkillPointBudget.REASON_UNKNOWN_SKILL,
-            hero.spendSkillPoint(game, "missing-skill", 1).reason());
+            game.spendSkillPoint(hero, "missing-skill", 1).reason());
         assertEquals(SkillPointBudget.REASON_ILLEGAL_RANK,
-            hero.spendSkillPoint(game, skillId(game, "Stealth"), -1).reason());
+            game.spendSkillPoint(hero, skillId(game, "Stealth"), -1).reason());
     }
 
     @Test
@@ -149,9 +151,7 @@ class SkillPointBudgetTest {
         Background background = new Background("Apprentice");
         background.setStartingSkillPoints(2);
         game.getElementRegistry(ElementRegistryKey.BACKGROUNDS).add(background);
-        GMRCharacter.ConstructionResult result = GMRCharacter.construct(
-            game,
-            new GMRCharacter.ConstructionInput()
+        GMRCharacter.ConstructionResult result = game.createCharacter(new GMRCharacter.ConstructionInput()
                 .setCharacterName("Skill Hero")
                 .setCharacterClassId(rogue.getId())
                 .setBackgroundId(background.getId())
@@ -159,7 +159,7 @@ class SkillPointBudgetTest {
         );
         assertTrue(result.isSuccessful());
 
-        assertEquals(4, result.getCharacter().skillPointBudget(game).allowance());
+        assertEquals(4, game.skillPointBudget(result.getCharacter()).allowance());
     }
 
     @Test
@@ -169,8 +169,7 @@ class SkillPointBudgetTest {
         CharacterClass rogue = characterClass(game, "Rogue", 10, 2);
         GMRCharacter hero = character(game, rogue.getId());
 
-        SkillPointBudget.Outcome outcome = hero.spendSkillPoint(
-            game, skillId(game, "Athletics"), 6);
+        SkillPointBudget.Outcome outcome = game.spendSkillPoint(hero, skillId(game, "Athletics"), 6);
 
         assertTrue(outcome.accepted());
     }
@@ -184,7 +183,7 @@ class SkillPointBudgetTest {
         CharacterClass rogue = characterClass(game, "Rogue", 9, 9);
         GMRCharacter hero = character(game, rogue.getId());
 
-        assertEquals(3, hero.skillPointBudget(game).allowance());
+        assertEquals(3, game.skillPointBudget(hero).allowance());
     }
 
     @Test
@@ -193,30 +192,30 @@ class SkillPointBudgetTest {
         game.getLevelingMethod().setUsesSkillRankCaps(false);
         CharacterClass rogue = characterClass(game, "Rogue", 2, 1);
         GMRCharacter hero = character(game, rogue.getId());
-        Map<Skill, Integer> plan = new LinkedHashMap<>();
-        plan.put(game.getElementRegistry(ElementRegistryKey.SKILLS).getById(skillId(game, "Stealth")), 3);
-        hero.setSelectedSkills(plan);
-
-        SkillPointBudget.Outcome outcome = hero.validateSkillPoints(game);
+        SkillPointBudget.Outcome outcome = game.skillPointBudget(hero)
+            .validate(Map.of(skillId(game, "Stealth"), 3));
 
         assertFalse(outcome.accepted());
         assertEquals(SkillPointBudget.REASON_BUDGET_EXCEEDED, outcome.reason());
+        assertTrue(game.validateSkillPoints(hero).accepted());
     }
 
     @Test
-    void classChangeIsRefusedWhenItBreaksThePlan() {
+    void classChangeStartsFreshWithTheNewAllowance() {
         Game game = game();
         CharacterClass rogue = characterClass(game, "Rogue", 4, 2);
         rogue.<String>getArray("classSkills").add(skillId(game, "Stealth"));
         CharacterClass mage = characterClass(game, "Mage", 1, 1);
         GMRCharacter hero = character(game, rogue.getId());
-        assertTrue(hero.spendSkillPoint(game, skillId(game, "Stealth"), 4).accepted());
+        assertTrue(game.spendSkillPoint(hero, skillId(game, "Stealth"), 4).accepted());
 
-        IllegalStateException error = assertThrows(IllegalStateException.class,
-            () -> hero.applyClass(game, mage.getId()));
+        game.setCharacterClass(hero, mage.getId());
 
-        assertTrue(error.getMessage().contains("Skill-point plan"));
-        assertEquals(rogue.getId(), hero.getCharacterClass().getId());
+        assertEquals(mage.getId(), hero.getCharacterClass().getId());
+        assertEquals(0, hero.getSkills().size());
+        assertEquals(0, game.skillPointBudget(hero).spent());
+        assertEquals(1, game.skillPointBudget(hero).remaining());
+        assertTrue(game.validateSkillPoints(hero).accepted());
     }
 
     @Test
@@ -229,11 +228,32 @@ class SkillPointBudgetTest {
         CharacterClass rogue = characterClass(game, "Rogue", 4, 2);
         GMRCharacter hero = character(game, rogue.getId());
 
-        assertEquals(1, hero.skillPointBudget(game).skillCapFor(lore));
-        assertTrue(hero.spendSkillPoint(game, lore.getId(), 1).accepted());
+        assertEquals(1, game.skillPointBudget(hero).skillCapFor(lore));
+        assertTrue(game.spendSkillPoint(hero, lore.getId(), 1).accepted());
         assertEquals(SkillPointBudget.REASON_RANK_CAP,
-            hero.spendSkillPoint(game, lore.getId(), 2).reason());
-        assertTrue(hero.validateSkillPoints(game).accepted());
+            game.spendSkillPoint(hero, lore.getId(), 2).reason());
+        assertTrue(game.validateSkillPoints(hero).accepted());
+    }
+
+    @Test
+    void unrankedSkillsCostOnePointEach() {
+        Game game = game();
+        game.setUsesSkillRanks(false);
+        Skill lore = new Skill("Lore");
+        Skill craft = new Skill("Craft");
+        game.getElementRegistry(ElementRegistryKey.SKILLS).add(lore);
+        game.getElementRegistry(ElementRegistryKey.SKILLS).add(craft);
+        CharacterClass rogue = characterClass(game, "Rogue", 1, 1);
+        GMRCharacter hero = character(game, rogue.getId());
+
+        assertTrue(game.spendSkillPoint(hero, lore.getId(), 1).accepted());
+
+        SkillPointBudget.Outcome second = game.spendSkillPoint(hero, craft.getId(), 1);
+
+        assertFalse(second.accepted());
+        assertEquals(SkillPointBudget.REASON_BUDGET_EXCEEDED, second.reason());
+        assertEquals(1, game.skillPointBudget(hero).spent());
+        assertEquals(0, game.skillPointBudget(hero).remaining());
     }
 
     @Test
@@ -247,28 +267,23 @@ class SkillPointBudgetTest {
         GMRCharacter hero = character(game, rogue.getId());
 
         assertEquals(SkillPointBudget.REASON_RANK_CAP,
-            hero.spendSkillPoint(game, stealth.getId(), 3).reason());
+            game.spendSkillPoint(hero, stealth.getId(), 3).reason());
     }
 
     @Test
-    void budgetValidationAndCharacterValidationAgree() {
+    void budgetValidationRefusesAnOverCapPlan() {
         Game noRanks = game();
         noRanks.setUsesSkillRanks(false);
         CharacterClass rogue = characterClass(noRanks, "Rogue", 4, 2);
         GMRCharacter unrankedHero = character(noRanks, rogue.getId());
         Skill stealth = noRanks.getElementRegistry(ElementRegistryKey.SKILLS)
             .getById(skillId(noRanks, "Stealth"));
-        Map<Skill, Integer> overCap = new LinkedHashMap<>();
-        overCap.put(stealth, 2);
-        unrankedHero.setSelectedSkills(overCap);
 
-        SkillPointBudget.Outcome fromBudget = unrankedHero.skillPointBudget(noRanks)
+        SkillPointBudget.Outcome fromBudget = noRanks.skillPointBudget(unrankedHero)
             .validate(Map.of(stealth.getId(), 2));
-        SkillPointBudget.Outcome fromCharacter = unrankedHero.validateSkillPoints(noRanks);
 
-        assertEquals(fromBudget.reason(), fromCharacter.reason());
-        assertEquals(fromBudget.skillId(), fromCharacter.skillId());
         assertEquals(SkillPointBudget.REASON_RANK_CAP, fromBudget.reason());
+        assertTrue(noRanks.validateSkillPoints(unrankedHero).accepted());
 
         Game ranked = game();
         CharacterClass rankedClass = characterClass(ranked, "Rogue", 4, 2);
@@ -276,16 +291,12 @@ class SkillPointBudgetTest {
             .getById(skillId(ranked, "Stealth"));
         capped.setMaxRanks(1);
         GMRCharacter rankedHero = character(ranked, rankedClass.getId());
-        Map<Skill, Integer> alsoOverCap = new LinkedHashMap<>();
-        alsoOverCap.put(capped, 2);
-        rankedHero.setSelectedSkills(alsoOverCap);
 
-        SkillPointBudget.Outcome rankedBudget = rankedHero.skillPointBudget(ranked)
+        SkillPointBudget.Outcome rankedBudget = ranked.skillPointBudget(rankedHero)
             .validate(Map.of(capped.getId(), 2));
-        SkillPointBudget.Outcome rankedCharacter = rankedHero.validateSkillPoints(ranked);
 
-        assertEquals(rankedBudget.reason(), rankedCharacter.reason());
         assertEquals(SkillPointBudget.REASON_RANK_CAP, rankedBudget.reason());
+        assertTrue(ranked.validateSkillPoints(rankedHero).accepted());
     }
 
     @Test
