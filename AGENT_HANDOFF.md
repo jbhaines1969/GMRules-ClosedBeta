@@ -88,6 +88,76 @@ unchanged. Construction applies the same grants for a supplied Class id.
 `ClassGrantsTest` covers the grant contents, both refusals, the draft-rank case,
 and recalculation across a Class change.
 
+Contract 1.9 adds the Skill-point budget, the other open part of P3.2.
+`SkillPointBudget.of(game, character)` builds the allowance from the Game: the
+Class starting points and per-level points for `byClass`, or the LevelingMethod
+table for other progressions, plus the Background starting points. It reports
+spent and remaining points, the Class and automatic Skill ids, and the Class and
+other Skill rank caps from the declared formulas. `GMRCharacter.spendSkillPoint`
+refuses an unknown Skill, a negative rank, a rank over the cap, or an overspend,
+and leaves the character unchanged on refusal. `validateSkillPoints` checks a
+whole plan, and `applyClass` refuses a Class change that breaks the current plan.
+`char.skill-points` is a capability. `SkillPointBudgetTest` covers the allowance
+sources, the refusals, the disabled cap, the plan check, the Class-change guard,
+and the capability status. Not enforced yet: an Attribute modifier for Skill
+points and a non-Class cost multiplier, because the Game declares no field for
+either.
+
+Contract 1.10 adds `CharacterCreationSession`, the Class and Skill creation
+session. It starts from a character and asks the Class decision with the core
+eligibility gate, then one Skill-rank decision per Skill while points remain.
+The session requires the Class decision even when the character already carries a
+Class from construction, so the choice is always recorded. Each accepted answer
+records a Contribution (c-class, c-skill-<id>) and raises the revision; a stale or
+illegal answer changes nothing. `finalise()` blocks with CLASS_UNCHOSEN or
+SKILL_POINTS_INVALID, and a finalised session issues `CreationReceipt` with the
+Class, its Skill grants, the selected ranks, the proficiencies, the resources, the
+revision, and the ledger. `char.class-skill-session` is a capability.
+`CharacterCreationSessionTest` covers the option list, contributions, revisions,
+stale and unknown answers, the blocked and allowed finalise, the receipt, the
+no-legal-Class refusal, and the capability. The loaded Game object is the Core and
+runs itself. A consumer saves and edits the `.gmrf` at each phase; core keeps no
+session file and needs no other state store. Not built: a text form of the
+receipt.
+
+`GameIO` is deliberately untouched in this slice. It will handle the saves that a
+consumer starts. Clean it up only after core is clean.
+
+Contract 1.11 handles Skills that are not ranked. `Game.usesSkillRanks()` is the
+only switch. `SkillPointBudget.skillCapFor(skill)` returns 1 when the Game gives
+Skills no ranks, honours a declared `maxRanks`, and otherwise uses the Class or
+other cap. `spendSkillPoint` and `validateSkillPoints` enforce that cap per Skill.
+The creation session labels the options "Not known" and "Known" for an unranked
+Skill and asks whether the character knows it. A Class grant of an unranked Skill
+sets rank 1, so a granted Skill is known. One rank still costs one point under the
+Game's allowance. `SkillPointBudgetTest` covers the unranked cap and the declared
+maximum; `CharacterCreationSessionTest` covers the Known / Not known options;
+`ClassGrantsTest` covers the known grant.
+
+Contract 1.12 connects the Game-level Skill-rank switch. `Game.usesSkillRanks()`
+reads the stored `systemConfig` flag `usesSkillRanks`, which defaults to true, and
+`setUsesSkillRanks(...)` writes it. When it is false, no Skill has ranks:
+`SkillPointBudget.hasSkillRanks()` is false, the cap is 1, the session offers
+Known / Not known, and every Class grant is known. A Skill with one rank is not a
+special case: when the Game allows ranks, `Skill.maxRanks` of 1 states that limit,
+and a rank-based Game leaves `maxRanks` at 0 for an unlimited Skill.
+
+Contract 1.14 makes the budget the only owner of the per-Skill caps.
+`SkillPointBudget.of(...)` builds a cap for every Skill in the Game, and both
+`skillCapFor(...)` overloads and `validate(...)` read that one map. A Game without
+ranks gives every Skill cap 1. `GMRCharacter.validateSkillPoints` now delegates to
+`validate`, so `spendSkillPoint`, `validateSkillPoints`, and a direct
+`budget.validate(ranks)` call give the same answer.
+`SkillPointBudgetTest.budgetValidationAndCharacterValidationAgree` checks both paths
+for a Game without ranks and for a Skill with `maxRanks` of 1.
+
+Contract 1.15 is a cleanup of the same slice. The budget holds one cap map and no
+blanket Class or other cap fields; `skillCapFor(id)` is the only cap read.
+`isAutomaticSkill`, `rankCapFor`, `Outcome.missingPoints`, and the session's
+duplicate `budget()` accessor are gone. `spendSkillPoint` builds one budget per
+call, and the session validates the plan once. The Class answer needs no separate
+eligibility search because the decision protocol already checked the option.
+
 Contract 1.3 adds TODO P2.3: `Contribution` with `ContributionKind` provenance,
 `ContributionLedger` with monotonic revision and transitive retraction,
 `ContributionChange` faults, and `RulesRevision` for character-to-Game binding.

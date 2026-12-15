@@ -29,6 +29,7 @@ class ClassGrantsTest {
         return game;
     }
 
+
     private static String skillId(Game game, String name) {
         return game.getElementRegistry(ElementRegistryKey.SKILLS).getAll().stream()
             .filter(skill -> skill.getName().equals(name))
@@ -87,6 +88,38 @@ class ClassGrantsTest {
         assertTrue(hero.getClassSkills().values().stream().allMatch(rank -> rank == 0));
         assertEquals(rogue.getId(), hero.getCharacterClass().getId());
         assertEquals(1, hero.getClassLevel());
+    }
+
+    @Test
+    void applyClassGrantsAnUnrankedSkillAsKnown() {
+        Game game = game();
+        game.setUsesSkillRanks(false);
+        Skill lore = new Skill("Lore");
+        game.getElementRegistry(ElementRegistryKey.SKILLS).add(lore);
+        CharacterClass sage = characterClass(game, "Sage");
+        sage.<String>getArray("automaticSkills").add(lore.getId());
+        GMRCharacter hero = character(game);
+
+        hero.applyClass(game, sage.getId());
+
+        Map.Entry<Skill, Integer> granted = hero.getClassSkills().entrySet().stream()
+            .filter(entry -> entry.getKey().getId().equals(lore.getId()))
+            .findFirst()
+            .orElseThrow();
+        assertEquals(1, granted.getValue());
+    }
+
+    @Test
+    void gameWithoutRanksGrantsEverySkillAsKnown() {
+        Game game = game();
+        game.setUsesSkillRanks(false);
+        CharacterClass rogue = characterClass(game, "Rogue");
+        rogue.<String>getArray("classSkills").add(skillId(game, "Stealth"));
+        GMRCharacter hero = character(game);
+
+        hero.applyClass(game, rogue.getId());
+
+        assertTrue(hero.getClassSkills().values().stream().allMatch(rank -> rank == 1));
     }
 
     @Test

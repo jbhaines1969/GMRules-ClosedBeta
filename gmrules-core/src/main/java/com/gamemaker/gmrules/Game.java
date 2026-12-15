@@ -1355,6 +1355,21 @@ public class Game extends GameElement {
         );
     }
 
+    /**
+     * Whether this Game gives Skills ranks.
+     *
+     * <p>The stored system flag defaults to true. When it is false, every Skill is
+     * known or not known, and no Skill has a rank.</p>
+     */
+    public boolean usesSkillRanks() {
+        return Objects.requireNonNullElse(systemConfig.get("usesSkillRanks"), true);
+    }
+
+    /** Sets whether this Game gives Skills ranks. */
+    public void setUsesSkillRanks(boolean usesSkillRanks) {
+        systemConfig.put("usesSkillRanks", usesSkillRanks);
+    }
+
     public void setAttributeAssignmentOrder(Collection<String> attributeIds) {
         Collection<String> safeIds = Objects.requireNonNullElseGet(attributeIds, List::of);
         LinkedHashMap<String, Attribute> currentAttributes = new LinkedHashMap<>();
@@ -1517,6 +1532,28 @@ public class Game extends GameElement {
                 CapabilityIds.CLASS_SELECTION,
                 1,
                 "The Game defines no Character Classes, so there is nothing to select."
+            ));
+        values.add(levelingMethod.isGrantsSkillPoints()
+            ? ContractCapability.supported(
+                CapabilityIds.SKILL_POINTS,
+                1,
+                List.of(CapabilityIds.CLASS_SELECTION)
+            )
+            : ContractCapability.unsupported(
+                CapabilityIds.SKILL_POINTS,
+                1,
+                "The Game grants no Skill points."
+            ));
+        values.add(getElementRegistry(ElementRegistryKey.CHARACTER_CLASSES).getAllReadOnly().isEmpty()
+            ? ContractCapability.unsupported(
+                CapabilityIds.CLASS_SKILL_SESSION,
+                1,
+                "The Game defines no Character Classes."
+            )
+            : ContractCapability.supported(
+                CapabilityIds.CLASS_SKILL_SESSION,
+                1,
+                List.of(CapabilityIds.CLASS_SELECTION, CapabilityIds.SKILL_POINTS)
             ));
         values.add(ContractCapability.unsupported(
             CapabilityIds.CREATION_SESSION,

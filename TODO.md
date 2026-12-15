@@ -145,9 +145,32 @@ the rules; the consumer contract and interface stay the same.
   resource amount for the level. `GMRCharacter.applyClassGrants(...)` applies them
   without lowering a draft rank, and `GMRCharacter.applyClass(...)` clears the old
   grants before it applies the new Class, so a Class change leaves no stale Skill,
-  proficiency, or resource. Construction applies the same grants. Contract is 1.8.
-  **Still open:** exclusions and alignment or multiclass limits, the Skill-point
-  budget, and a session decision for the Class choice.
+  proficiency, or resource. Construction applies the same grants. **Skill points:**
+  `SkillPointBudget` reads the allowance from the Class points for `byClass`, or
+  from the LevelingMethod table for other progressions, plus the Background
+  starting points. It reports spent and remaining points and the declared Class
+  and other Skill rank caps. `GMRCharacter.spendSkillPoint` refuses an unknown
+  Skill, a negative rank, a rank above the cap, or an overspend, and changes
+  nothing on refusal. `validateSkillPoints` checks a whole plan, and a Class change
+  is refused when it breaks the plan. `char.skill-points` is a contract capability
+  at 1.9. **Session:** `CharacterCreationSession` asks the Class decision with the
+  core eligibility gate, then one Skill-rank decision per Skill with the core
+  budget. Each accepted answer records a Contribution and raises the revision. A
+  blocked finalisation names the reason. A finalised session issues a
+  `CreationReceipt` with the Class, its Skill grants, the selected ranks, the
+  proficiencies, the resources, the revision, and the ledger. `char.class-skill-session`
+  is a capability at contract 1.10. **Unranked Skills:** `Skill.usesRanks` defaults
+  to false, so such a Skill is known or not known. The budget caps it at rank 1,
+  honours a declared maximum rank, and the session offers "Not known" and "Known".
+  A Class grant of an unranked Skill sets rank 1. **Still open:** exclusions and
+  alignment or multiclass limits, a non-Class Skill cost multiplier, a Skill-slot
+  cost for unranked Skills. The loaded Game object is the Core. A consumer saves
+  and edits the `.gmrf`; core writes no session state and needs no side file.
+  **GameIO:** leave it untouched for now. It will handle the saves a consumer
+  starts; revisit it after core is clean. **Rank switch:**
+  `Game.usesSkillRanks()` reads the stored `usesSkillRanks` system flag (default
+  true); false makes every Skill known or not known. A Skill with a single rank uses
+  `Skill.maxRanks` of 1; there is no per-Skill rank switch.
 - [ ] **P3.3** Integrate Skills and required abilities: character-owned state,
   granted versus selected ranks, overlaps, specialisation only where required.
 - [ ] **P3.4** Add starting resources and minimal owned-item state: stable instance

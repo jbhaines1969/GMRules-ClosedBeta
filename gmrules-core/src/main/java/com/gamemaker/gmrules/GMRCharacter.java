@@ -17,6 +17,7 @@ import com.gamemaker.gmrules.CharacterElements.Race;
 import com.gamemaker.gmrules.CharacterElements.Skill;
 import com.gamemaker.gmrules.GameMechanics.ClassSelection;
 import com.gamemaker.gmrules.GameMechanics.ClassGrants;
+import com.gamemaker.gmrules.GameMechanics.SkillPointBudget;
 import com.gamemaker.gmrules.GameElements.Armor;
 import com.gamemaker.gmrules.GameElements.Currency;
 import com.gamemaker.gmrules.GameElements.Equipment;
@@ -435,6 +436,14 @@ public final class GMRCharacter implements Serializable {
                 "The Class " + selection.getClassId() + " is not available."
             );
         }
+        SkillPointBudget.Outcome plan = SkillPointBudget
+            .of(safeGame, this, resolved)
+            .validate(selectedSkillRanksAsIds());
+        if (!plan.accepted()) {
+            throw new IllegalStateException(
+                "The Class change breaks the Skill-point plan: " + plan.message()
+            );
+        }
         classSkills = new LinkedHashMap<>();
         weaponProficiencyIds = new ArrayList<>();
         armorProficiencyIds = new ArrayList<>();
@@ -447,7 +456,8 @@ public final class GMRCharacter implements Serializable {
 
     /**
      * Adds the grants a Class gives. Existing Skill ranks stay as they are, so a
-     * draft rank is never lowered by a granted Skill.
+     * draft rank is never lowered by a granted Skill. A Skill without ranks in this
+     * Game is granted as known (rank 1); a ranked Skill is listed at rank 0.
      */
     public void applyClassGrants(Game game, ClassGrants grants) {
         ClassGrants safeGrants = Objects.requireNonNullElseGet(grants, () -> ClassGrants.of(null, 1));
@@ -461,7 +471,7 @@ public final class GMRCharacter implements Serializable {
         for (String skillId : granted) {
             Skill skill = skills.get(skillId);
             if (skill != null && !hasSkillGrant(classSkills, skillId)) {
-                classSkills.put(skill, 0);
+                classSkills.put(skill, safeGame.usesSkillRanks() ? 0 : 1);
             }
         }
         weaponProficiencyIds = new ArrayList<>(safeGrants.weaponProficiencyIds());
@@ -481,12 +491,104 @@ public final class GMRCharacter implements Serializable {
         return false;
     }
 
-    private Map<String, Integer> attributeScoresAsIds() {
+    /** The Attribute scores keyed by Attribute id, for core gates. */
+    public Map<String, Integer> attributeScoresAsIds() {
         LinkedHashMap<String, Integer> scores = new LinkedHashMap<>();
         for (Map.Entry<Attribute, Integer> entry : attributeScores.entrySet()) {
             scores.put(entry.getKey().getId(), entry.getValue());
         }
         return scores;
+    }
+
+    /** The Skill-point budget the Game declares for this character. */
+    public SkillPointBudget skillPointBudget(Game game) {
+        return SkillPointBudget.of(game, this);
+    }
+
+    /**
+     * Sets one selected Skill rank, or refuses the change.
+     *
+     * <p>Core checks the Skill, the rank cap, and the remaining points first. A
+     * refusal changes nothing.</p>
+     */
+    public SkillPointBudget.Outcome spendSkillPoint(Game game, String skillId, int targetRank) {
+        Game safeGame = Objects.requireNonNullElseGet(game, () -> new Game(""));
+        String safeId = Objects.toString(skillId, "").trim();
+        SkillPointBudget budget = skillPointBudget(safeGame);
+        Skill skill = null;
+        for (Skill candidate : safeGame.getElementRegistry(ElementRegistryKey.SKILLS).getAllReadOnly()) {
+            if (Objects.toString(candidate.getId(), "").equals(safeId)) {
+                skill = candidate;
+                break;
+            }
+        }
+        if (skill == null) {
+            return new SkillPointBudget.Outcome(
+                false,
+                SkillPointBudget.REASON_UNKNOWN_SKILL,
+                safeId,
+                targetRank,
+                budget.remaining(),
+                "The Game has no Skill " + safeId + "."
+            );
+        }
+        if (targetRank < 0) {
+            return new SkillPointBudget.Outcome(
+                false,
+                SkillPointBudget.REASON_ILLEGAL_RANK,
+                safeId,
+                targetRank,
+                budget.remaining(),
+                "A Skill rank cannot be negative."
+            );
+        }
+        int current = Math.max(0, Objects.requireNonNullElse(selectedSkills.get(skill), 0));
+        int cost = Math.max(0, targetRank - current);
+        int cap = budget.skillCapFor(skill);
+        if (cap > 0 && targetRank > cap) {
+            return new SkillPointBudget.Outcome(
+                false,
+                SkillPointBudget.REASON_RANK_CAP,
+                safeId,
+                targetRank,
+                budget.remaining(),
+                "The Skill may reach rank " + cap + "; the answer asks for " + targetRank + "."
+            );
+        }
+        if (cost > budget.remaining()) {
+            return new SkillPointBudget.Outcome(
+                false,
+                SkillPointBudget.REASON_BUDGET_EXCEEDED,
+                safeId,
+                targetRank,
+                budget.remaining(),
+                "The spend needs " + cost + " points and " + budget.remaining() + " remain."
+            );
+        }
+        LinkedHashMap<Skill, Integer> plan = new LinkedHashMap<>(selectedSkills);
+        plan.put(skill, targetRank);
+        selectedSkills = plan;
+        return new SkillPointBudget.Outcome(
+            true,
+            SkillPointBudget.REASON_NONE,
+            safeId,
+            targetRank,
+            budget.remaining() - cost,
+            ""
+        );
+    }
+
+    /** Checks the current selected ranks against the Game's Skill-point rules. */
+    public SkillPointBudget.Outcome validateSkillPoints(Game game) {
+        return skillPointBudget(game).validate(selectedSkillRanksAsIds());
+    }
+
+    private Map<String, Integer> selectedSkillRanksAsIds() {
+        LinkedHashMap<String, Integer> ranks = new LinkedHashMap<>();
+        for (Map.Entry<Skill, Integer> entry : selectedSkills.entrySet()) {
+            ranks.put(entry.getKey().getId(), entry.getValue());
+        }
+        return ranks;
     }
 
     private void copyFrom(GMRCharacter source) {

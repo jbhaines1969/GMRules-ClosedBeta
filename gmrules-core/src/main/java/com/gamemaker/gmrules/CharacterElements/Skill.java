@@ -49,7 +49,6 @@ public class Skill extends GameElement implements Serializable {
 
     // Proficiency Systems
     private boolean usesProficiency = false;
-    private boolean usesRanks = false;
     private boolean usesLevels = false;
     private int maxRanks = 0;
 
@@ -184,9 +183,6 @@ public class Skill extends GameElement implements Serializable {
     // Proficiency Systems
     public boolean usesProficiency() { return usesProficiency; }
     public void setUsesProficiency(boolean usesProficiency) { this.usesProficiency = usesProficiency; }
-
-    public boolean usesRanks() { return usesRanks; }
-    public void setUsesRanks(boolean usesRanks) { this.usesRanks = usesRanks; }
 
     public boolean usesLevels() { return usesLevels; }
     public void setUsesLevels(boolean usesLevels) { this.usesLevels = usesLevels; }

@@ -25,6 +25,12 @@ public final class CapabilityIds {
     /** Core names the legal Character Classes and the reason for each refusal. */
     public static final String CLASS_SELECTION = "char.class-selection";
 
+    /** Core runs the Class and Skill choices as recorded decisions. */
+    public static final String CLASS_SKILL_SESSION = "char.class-skill-session";
+
+    /** Core computes the Skill-point budget and refuses an illegal spend. */
+    public static final String SKILL_POINTS = "char.skill-points";
+
     /** Core drives a character-creation session, asking the consumer for choices. */
     public static final String CREATION_SESSION = "char.creation-session";
 

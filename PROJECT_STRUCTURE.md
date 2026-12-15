@@ -424,7 +424,12 @@ GameMechanics/
 |-- LevelingMethod.java
 |-- RaceSelection.java
 |-- RollAdjustmentMethod.java
-`-- SaveMethod.java
+|-- SaveMethod.java
+`-- SkillPointBudget.java
+
+CharacterCreationSession.java (in session/) asks the Class decision and one
+Skill-rank decision per Skill. Each accepted answer records a Contribution and
+raises the revision. A finalised session issues a CreationReceipt.
 ```
 
 `ClassSelection`, `RaceSelection`, and `BackgroundSelection` are core-owned
@@ -442,6 +447,21 @@ resources. `GMRCharacter.applyClass(game, classId)` checks the Class through
 `ClassSelection`, clears the old Class Skills, proficiencies, and resources, and
 applies the new grants, so a Class change leaves no stale grant. Construction
 applies the same grants for a supplied Class id.
+
+`SkillPointBudget.of(game, character)` reads the allowance from the Game: the
+Class starting points and per-level points for `byClass`, or the LevelingMethod
+table for other progressions, plus the Background starting points. It reports the
+spent and remaining points, the Class and automatic Skill ids, and the Class and
+other Skill rank caps from the declared formulas. `GMRCharacter.spendSkillPoint`
+checks the Skill, the cap, and the remaining points before it changes one rank; a
+refusal changes nothing. `GMRCharacter.validateSkillPoints` checks a whole plan.
+A Class change is refused when it breaks the current plan. When the Game gives Skills no
+ranks, the cap is 1, the session offers "Not known" and "Known", and a Class grant
+sets rank 1. A declared `maxRanks` caps a Skill either way. `Game.usesSkillRanks()` is the only rank
+switch, over the stored `usesSkillRanks` system flag; false makes every Skill known
+or not known, and a one-rank Skill states that with `Skill.maxRanks`. `SkillPointBudget` builds one cap per
+Skill when it is created, and both the spend check and `validate` read it, so a
+consumer never gets two answers.
 
 ### Session
 
@@ -500,6 +520,7 @@ contract/
 |-- LifecycleState.java
 |-- RollTape.java
 |-- RulesRevision.java
+|-- CreationReceipt.java
 `-- SessionDocument.java
 ```
 
