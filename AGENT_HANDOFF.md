@@ -1,6 +1,6 @@
 # GMRules Closed Beta Agent Handoff
 
-Updated: 2026-12-14
+Updated: 2026-12-15
 Repo root: `C:\Users\John\IdeaProjects\GMRules-ClosedBeta`
 
 This is the primary recovery document for the next session. Read `AGENTS.md`, `PROJECT_NOTES.md`, `TODO.md`, `PROJECT_STRUCTURE.md`, `PRODUCT_DESIGN_CONTEXT.md`, and local `USER.md` before editing. Inspect `git status --short`.
@@ -10,8 +10,46 @@ blockers and points there for order. John committed and pushed the verified ORC 
 
 The ORC converter now uses neutral names: `OrcLevelOneConverter`, `OrcConversionMain`,
 and `ConversionReport`. It reads `games/orc-source` by default. Attribution lives in
-`NOTICE`. Verified on 2026-12-14 with `mvn test`: 71 tracked tests pass, and the
-ignored `OrcLevelOneConversionLocalTest` adds 2 passing checks.
+`NOTICE`. That change was verified with `mvn test` at the time, and the ignored
+`OrcLevelOneConversionLocalTest` adds 2 passing checks.
+
+## Current State (2026-12-15)
+
+- `main` and `origin/main` both hold `a9c94ed` ("Make Game the character authority
+  and remove legacy fields"). The worktree is clean. The old chat branch
+  `freebuff/7ca605bae43b881f5f48b799` was pushed by mistake and still exists on
+  GitHub; delete it in the GitHub Branches page if it is still there.
+- Contract version: 1.28.
+- `mvn test` passes: 135 core, 70 audit, 8 demo, 2 converter, 2 builder tests,
+  BUILD SUCCESS.
+- The loaded `Game` owns Character Creation and Skills: `createCharacter`,
+  `setSkills`, `setCharacterClass`, `skillPointBudget`, `spendSkillPoint`, and
+  `validateSkillPoints`. Every `GMRCharacter` setter is package-private. Consumers
+  read with public getters and change a character only through `Game`.
+  `new GMRCharacter()` stays public for auto save, because a consumer needs an
+  empty character before a session can start. It cannot fill that character.
+- `CharacterFile` in the builder holds only its `GMRCharacter`. Its 24 legacy
+  fields, `readObject`, and migration code are gone.
+- `GameIO` only serializes and loads a Game object: `writeGame`, `writeGameSilent`,
+  `readGame`, and `loadGame`. It does no cleanup, migration, session load, or
+  compatibility check.
+- **Migration policy:** John decided on 2026-12-15 that migration is handled
+  separately from `GameIO`, at runtime. `GameIO` stays a plain serializer. A
+  separate runtime step will convert old loaded state. Character-to-Game
+  compatibility is no longer checked at character load.
+  `SessionDocument.refusalReason` still refuses a session from another Game
+  version on resume.
+- Legacy serialization-compatibility code is gone from `HPMethod`,
+  `AttributeGenerationMethod`, `Weapon`, and `NaturalWeapon`. See contract 1.28
+  below.
+- Still open in core: the Game-taking static entry points listed in `TODO.md`
+  P3.2 (`CharacterCreationSession.start`, `AttributeGenerationSession.start`,
+  `SkillPointBudget.of`, then the `GameSaveIO` and `SessionDocument` utilities);
+  the unused `cleanupOrphanedReferences` methods in element classes; and the
+  notation parsing in `Spell` and `Effect`.
+- Resume point: follow `TODO.md` order. For the character slice, finish the open
+  P3.2 details and P3.3 (overlaps, specialisation, required abilities), then P3.5
+  to P3.7.
 
 Contract spine (TODO P2.1) is in place. `Game.contract()` returns a versioned
 `GameContract` with per-domain `ContractCapability` entries and an explicit
@@ -46,18 +84,16 @@ lets a retraction rebuild a calculated value from the dependencies that remain,
 and a later re-add rebuilds it again. Chained calculated values settle in any
 list order: the rebuild loop repeats until no amount changes, and it skips a
 target only when the calculator returns the amount the target already holds.
-P2.3 is now complete. `GameIO.characterRefusalReason(character, game)` and
-`GameIO.sessionRefusalReason(document, game)` return a clear reason when the
-saved state belongs to another Game or Game version, and the empty string on a
-match. `GameIO.readSession(path, game, tape)` loads a saved session file, refuses
-a mismatch with `IllegalStateException` before resuming, and otherwise resumes it.
-The web character import in `ApiRoutes` called `characterRefusalReason` and returned
-the reason as the error. Contract 1.27 removed that check, the `GameIO` refusal
-helpers, `GameIO.readSession`, `GameIO.renameGame`, the orphan-cleanup helpers, and
-`RulesRevisionLoadTest`. `GameIO` now only serializes and loads a Game object:
-`writeGame`, `writeGameSilent`, `readGame`, and `loadGame`. `SessionDocument` and
-`AttributeGenerationSession.resume` still check a session's rules revision; that
-check is separate from `GameIO`.
+P2.3 is complete: revision, contribution, dependency, retraction, and
+rules-revision binding work. `RulesRevision` is checked when a session resumes
+(`SessionDocument.refusalReason`), and a mismatch is refused with
+`IllegalStateException`. Contract 1.27 removed the load-boundary compatibility
+helpers from `GameIO` (`characterRefusalReason`, `sessionRefusalReason`,
+`readSession`, `renameGame`, and the orphan-cleanup helpers), removed the character
+import check in `ApiRoutes`, and deleted `RulesRevisionLoadTest`. `GameIO` now only
+serializes and loads a Game object. A character saved by another Game version loads
+without a check. Legacy state migration will be handled separately at runtime, not
+in `GameIO` (John, 2026-12-15).
 
 Contract 1.6 starts the rest of P2.4 with the generation receipt.
 `AttributeGenerationSession.receipt()` issues a `GenerationReceipt` for a
@@ -66,8 +102,9 @@ The receipt records the Game revision, generation type, rolled sets, kept set,
 final Attribute values, point counters, revision, and ledger. `GenerationReceipt`
 writes as text and reads back, so the evidence outlives the session.
 `GenerationReceiptTest` covers both generation types, the text round trip, and
-both refusals. Next core step is the remaining P2.4 item: legacy evidence
-migration.
+both refusals. The remaining P2.4 item, legacy evidence migration, is deferred to
+a separate runtime migration step; `GameIO` does not do it. Next core work follows
+`TODO.md`: the open P3.2 details and P3.3.
 
 Contract 1.7 adds core class selection, the first part of P3.2.
 `ClassSelection` gives every Character Class an eligible flag and a typed reason:
@@ -83,10 +120,12 @@ and the session decision for the Class choice.
 
 Contract 1.8 applies Class grants in core. `ClassGrants.of(characterClass, level)`
 reads Class Skills, automatic Skills, weapon, armor, tool, and saving-throw
-proficiencies, and the resource amount for the level. `GMRCharacter.applyClassGrants`
-adds granted Skills without lowering a draft rank and sets proficiencies and
-resources. `GMRCharacter.setCharacterClass(game, classId)` is the one call that
-gives a Class, for creation or a change. It checks the Class through
+proficiencies, and the resource amount for the level. `ClassGrants` applies
+granted Skills through the package-private `applyClassGrants` without lowering a
+draft rank and sets proficiencies and resources. `Game.setCharacterClass(character,
+classId)` is the one call that gives a Class, for creation or a change. (Contract
+1.8 first put it on `GMRCharacter`; contract 1.24 moved it to `Game`.) It checks
+the Class through
 `ClassSelection` first, then clears the old Class Skills and every Skill that
 points bought, clears the old proficiencies and resources, and applies the new
 grants. A refused Class leaves the character unchanged. Construction calls the
@@ -99,7 +138,7 @@ Contract 1.9 adds the Skill-point budget, the other open part of P3.2.
 Class starting points and per-level points for `byClass`, or the LevelingMethod
 table for other progressions, plus the Background starting points. It reports
 spent and remaining points, the Class and automatic Skill ids, and the Class and
-other Skill rank caps from the declared formulas. `GMRCharacter.spendSkillPoint`
+other Skill rank caps from the declared formulas. `Game.spendSkillPoint`
 refuses an unknown Skill, a negative rank, a rank over the cap, or an overspend,
 and leaves the character unchanged on refusal. `validateSkillPoints` checks a
 whole plan. A Class change starts the plan fresh and never refuses because the old
@@ -129,8 +168,8 @@ runs itself. A consumer saves and edits the `.gmrf` at each phase; core keeps no
 session file and needs no other state store. Not built: a text form of the
 receipt.
 
-`GameIO` now only serializes and loads a Game object (contract 1.27). It will handle the saves that a
-consumer starts. Clean it up only after core is clean.
+`GameIO` only serializes and loads a Game object (contract 1.27). It has no other
+purpose. Migration is a separate runtime concern, not part of `GameIO`.
 
 Contract 1.11 handles Skills that are not ranked. `Game.usesSkillRanks()` is the
 only switch. `SkillPointBudget.skillCapFor(skill)` returns 1 when the Game gives
@@ -212,8 +251,9 @@ only `Game` calls, and construction is a package-private static that only
 `Game.createCharacter` calls. Consumers hold the loaded Game and operate from it.
 The survey also found entry points outside this slice that still take a Game and
 belong on the loaded Game under the same rule: `CharacterCreationSession.start`,
-`AttributeGenerationSession.start`, `SkillPointBudget.of`, and the `GameIO`,
-`GameSaveIO`, and `SessionDocument` utilities. They keep working as they are. The
+`AttributeGenerationSession.start`, and `SkillPointBudget.of`, then the `GameSaveIO`
+and `SessionDocument` utilities. They keep working as they are. `GameIO` was closed
+at contract 1.27 (`readGame`, `loadGame`, `writeGame`, `writeGameSilent` only). The
 migration order is a TODO item.
 
 Contract 1.25 makes `Game` the only way to change character state. Every setter on

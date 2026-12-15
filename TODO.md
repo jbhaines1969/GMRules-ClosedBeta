@@ -1,6 +1,6 @@
 # GMRules Closed Beta TODO
 
-Updated: 2026-12-14
+Updated: 2026-12-15
 
 ## One Backlog, One Order
 
@@ -95,7 +95,9 @@ the rules; the consumer contract and interface stay the same.
   resumes (`SessionDocument.refusalReason`), which refuses a mismatch with
   `IllegalStateException`. `GameIO` no longer checks compatibility: it only
   serializes and loads a Game object. The old `GameIO` refusal helpers,
-  `readSession`, and `RulesRevisionLoadTest` are removed.
+  `readSession`, and `RulesRevisionLoadTest` are removed. Character-to-Game
+  compatibility is no longer checked when a character loads. Migration of old
+  state will be a separate runtime step, not part of `GameIO` (John, 2026-12-15).
 - [ ] **P2.4** Add session persistence and deterministic randomness: versioned
   session format, save and resume, injected and recorded randomness, generation
   receipt, legacy evidence migration (A5). **Done:** `RollTape` records every die
@@ -108,7 +110,8 @@ the rules; the consumer contract and interface stay the same.
   values, point counters, revision, and ledger. The receipt writes as text and
   reads back, and an open or invalid session refuses to issue one.
   `GenerationReceiptTest` proves the refusals, both generation types, and the text
-  round trip. **Still open:** legacy evidence migration.
+  round trip. **Still open:** legacy evidence migration, handled separately from
+  `GameIO` at runtime (John, 2026-12-15).
 - [ ] **P2.5** Implement Attribute decisions, random outcomes, and authoritative
   Attribute state, then the core-only controller. Exercise lifecycle and failure
   cases. **Prove Gate A** (A6). **Progress:** `AttributeGenerationSession` executes
@@ -140,18 +143,20 @@ the rules; the consumer contract and interface stay the same.
   `INVALID_SELECTION` diagnostic. `char.class-selection` is a contract capability
   at 1.7. **Grants:** `ClassGrants.of(characterClass, level)` reads Class Skills,
   automatic Skills, weapon, armor, tool, and saving-throw proficiencies, and the
-  resource amount for the level. `GMRCharacter.applyClassGrants(...)` applies them
-  without lowering a draft rank, and `GMRCharacter.setCharacterClass(game, id)` is
-  the one call that gives a Class: it clears the old grants and point-bought Skills
-  before it applies the new Class, so a change leaves no stale Skill, proficiency,
-  or resource. Construction uses the same call. **Skill points:**
+  resource amount for the level. `ClassGrants` applies them through the
+  package-private `applyClassGrants` without lowering a draft rank, and
+  `Game.setCharacterClass(character, classId)` is the one call that gives a Class:
+  it clears the old grants and point-bought Skills before it applies the new Class,
+  so a change leaves no stale Skill, proficiency, or resource. Construction uses
+  the same call. **Skill points:**
   `SkillPointBudget` reads the allowance from the Class points for `byClass`, or
   from the LevelingMethod table for other progressions, plus the Background
   starting points. It reports spent and remaining points and the declared Class
-  and other Skill rank caps. `GMRCharacter.spendSkillPoint` refuses an unknown
-  Skill, a negative rank, a rank above the cap, or an overspend, and changes
-  nothing on refusal. `validateSkillPoints` checks a whole plan, and a Class change
-  is refused when it breaks the plan. `char.skill-points` is a contract capability
+  and other Skill rank caps. `Game.spendSkillPoint` refuses an unknown Skill, a
+  negative rank, a rank above the cap, or an overspend, and changes nothing on
+  refusal. `Game.validateSkillPoints` checks a whole plan. A Class change starts
+  the Skill plan fresh and is not refused for the size of the old plan.
+  `char.skill-points` is a contract capability
   at 1.9. **Session:** `CharacterCreationSession` asks the Class decision with the
   core eligibility gate, then one Skill-rank decision per batch of up to 20 Skills
   with the core
@@ -162,7 +167,7 @@ the rules; the consumer contract and interface stay the same.
   is a capability at contract 1.10. The character holds one Skill map with a
   source label; rank 0 is not possession. One call gives Skills
   (`Game.setSkills(character, source, ranks)`), and one call spends points
-  (`spendSkillPoint`); creation and changes use both. Race and Class grants start at rank 1,
+  (`Game.spendSkillPoint`); creation and changes use both. Race and Class grants start at rank 1,
   and points pay only for the ranks after that free rank. A Class change clears
   the old Class Skills and the point-bought Skills, then grants the new Class, so
   the plan starts fresh with no refund. **Unranked Skills:** `Skill.usesRanks` defaults
@@ -173,15 +178,17 @@ the rules; the consumer contract and interface stay the same.
   unranked Skill costs one point, so the allowance is the number of Skills the
   character can know; no separate slot count is needed. The loaded Game object is the Core. A consumer saves
   and edits the `.gmrf`; core writes no session state and needs no side file.
-  **Game entry points:** Character Creation now runs from the loaded Game
+  **Game entry points:** Character Creation runs from the loaded Game
   (`createCharacter`, `setSkills`, `setCharacterClass`, `skillPointBudget`,
   `spendSkillPoint`, `validateSkillPoints`), and every character setter is
-  package-private, so `Game` is the only way to change character state. Move the remaining Game-taking entry
+  package-private, so `Game` is the only way to change character state. `GameIO`
+  is closed: it only serializes and loads a Game object (`writeGame`,
+  `writeGameSilent`, `readGame`, `loadGame`). Move the remaining Game-taking entry
   points the same way, in this order: `CharacterCreationSession.start`,
-  `AttributeGenerationSession.start`, `SkillPointBudget.of`, then the `GameIO`,
-  `GameSaveIO`, and `SessionDocument` utilities.
-  **GameIO:** now only serializes and loads a Game object; no cleanup, migration,
-  or compatibility check.
+  `AttributeGenerationSession.start`, `SkillPointBudget.of`, then the `GameSaveIO`
+  and `SessionDocument` utilities.
+  **Migration:** handled separately from `GameIO`, at runtime (John, 2026-12-15).
+  `GameIO` does no cleanup, migration, or compatibility check.
   **Legacy core fields:** removed at contract 1.28 from `HPMethod`,
   `AttributeGenerationMethod`, `Weapon`, and `NaturalWeapon`. The unused
   `cleanupOrphanedReferences` methods in each element class are still there. **Rank switch:**
@@ -190,6 +197,13 @@ the rules; the consumer contract and interface stay the same.
   `Skill.maxRanks` of 1; there is no per-Skill rank switch.
 - [ ] **P3.3** Integrate Skills and required abilities: character-owned state,
   granted versus selected ranks, overlaps, specialisation only where required.
+  **Progress:** the character holds one Skill map with rank and source labels
+  (`racial`, `background`, `class`, `selected`). Race, Background, and Class
+  grants start at rank 1 for no points. Points buy only the ranks after the free
+  rank. `Game.setSkills`, `Game.spendSkillPoint`, `Game.skillPointBudget`, and
+  `Game.validateSkillPoints` enforce the budget and caps, and the creation session
+  runs the Skill-rank decision. **Still open:** overlaps between sources,
+  specialisation, and required abilities.
 - [ ] **P3.4** Add starting resources and minimal owned-item state: stable instance
   IDs linked to catalog definitions, acquisition separated from ownership and
   equipping, atomic spending.

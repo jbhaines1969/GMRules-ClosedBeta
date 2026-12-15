@@ -464,10 +464,10 @@ character cannot enter with a Class whose Attribute requirement it fails.
 
 `ClassGrants.of(characterClass, level)` reads what a Class gives: Class Skills,
 automatic Skills, weapon, armor, tool, and saving-throw proficiencies, and the
-resource amount for the level. `GMRCharacter.applyClassGrants(game, grants)` adds
-the granted Skills without lowering a draft rank, and sets the proficiencies and
-resources. `GMRCharacter.setCharacterClass(game, classId)` is the one call that
-gives a Class, for creation or a change. It checks the Class through
+resource amount for the level. `ClassGrants` applies them through the
+package-private `applyClassGrants` without lowering a draft rank, and sets the
+proficiencies and resources. `Game.setCharacterClass(character, classId)` is the
+one call that gives a Class, for creation or a change. It checks the Class through
 `ClassSelection`, clears the old Class Skills and every Skill that points bought,
 clears the old proficiencies and resources, and applies the new grants, so a Class
 change starts the Skill plan fresh and leaves no stale grant or old point. It keeps
@@ -478,10 +478,10 @@ Class id, and no other public method sets a Class.
 Class starting points and per-level points for `byClass`, or the LevelingMethod
 table for other progressions, plus the Background starting points. It reports the
 spent and remaining points, the Class and automatic Skill ids, and the Class and
-other Skill rank caps from the declared formulas. `GMRCharacter.spendSkillPoint`
-checks the Skill, the cap, and the remaining points before it changes one rank; a
-refusal changes nothing. `GMRCharacter.validateSkillPoints` checks a whole plan.
-A Class change is refused when it breaks the current plan. When the Game gives Skills no
+other Skill rank caps from the declared formulas. `Game.spendSkillPoint` checks the
+Skill, the cap, and the remaining points before it changes one rank; a refusal
+changes nothing. `Game.validateSkillPoints` checks a whole plan. A Class change
+starts the Skill plan fresh and is not refused for the size of the old plan. When the Game gives Skills no
 ranks, the cap is 1 and the Skill costs one point, so the allowance caps the number
 of known Skills; the session offers "Not known" and "Known", and a Class grant sets
 rank 1. A declared `maxRanks` caps a Skill either way. `Game.usesSkillRanks()` is the only rank
@@ -511,6 +511,7 @@ explicit reason.
 load, and no compatibility check. Contract 1.27 removed `characterRefusalReason`,
 `sessionRefusalReason`, `readSession`, `renameGame`, the orphan-cleanup helpers,
 and `RulesRevisionLoadTest`, and removed the character import check in `ApiRoutes`.
+Migration is a separate runtime step, not part of `GameIO`.
 
 `session.document()` saves an open session as a versioned text document, and
 `AttributeGenerationSession.resume(game, tape, document)` rebuilds it, including
